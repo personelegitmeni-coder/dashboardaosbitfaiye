@@ -2,7 +2,7 @@
 
 
 TXT simgesi
-AOSB_Itfaiye_Portali_Guncel_v2
+AOSB_Itfaiye_Portali_Guncel_v3
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -1721,7 +1721,7 @@ AOSB_Itfaiye_Portali_Guncel_v2
       </p>
       <div class="form-group">
         <label>Apps Script Web App URL</label>
-        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec" value="https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec">
+        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec" value="https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec">
       </div>
       <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
         <button type="button" id="btn-save-gas" class="btn btn-sm btn-success">URL'yi Kaydet ve Senkronize Et</button>
@@ -1746,7 +1746,8 @@ AOSB_Itfaiye_Portali_Guncel_v2
 }
 
 function doPost(e) {
-  const payload = JSON.parse(e.postData.contents);
+  const raw = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
+  const payload = JSON.parse(raw);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetName = payload.sheet;
   const action = payload.action || "upsert";
@@ -1777,7 +1778,11 @@ function doPost(e) {
       break;
     }
   }
-  const values = headers.map(h => rowObj[h] !== undefined ? rowObj[h] : "");
+  const values = headers.map(h => {
+    const val = rowObj[h];
+    if (val === undefined || val === null) return "";
+    return Array.isArray(val) ? JSON.stringify(val) : val;
+  });
   if (foundRowIndex > 0) {
     sh.getRange(foundRowIndex, 1, 1, values.length).setValues([values]);
   } else {
@@ -1807,7 +1812,7 @@ function doPost(e) {
 (function() {
   const STORAGE_KEY = "AOSB_ITFAIYE_PORTAL_V2026_12_FULL";
   const GAS_URL_KEY = "AOSB_ITFAIYE_GAS_URL";
-  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec";
+  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec";
 
   const ALL_TABS_META = [
     { id: "Gunluk_Log", label: "Olay Log", visible: true },
