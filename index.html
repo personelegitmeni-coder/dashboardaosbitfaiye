@@ -1077,7 +1077,7 @@
                 </div>
               </div>
               <div id="custom-fields-Hidrantlar"></div>
-              <button type="submit" class="btn btn-primary">Hidrant Kaydını Ekle</button>
+              <button type="submit" class="btn btn-primary" id="btn-submit-hydrant">Hidrant Kaydını Ekle</button>
             </form>
           </div>
         </div>
@@ -2130,6 +2130,7 @@ function doPost(e) {
   let hydrantMap = null;
   let hydrantMarkersLayer = null;
   let userLastCoords = null;
+  let editingHydrantId = null;
 
   function loadDb() {
     try {
@@ -2693,9 +2694,94 @@ function doPost(e) {
     }
   });
 
-  // HİDRANT EKLEME
+  function resetHydrantFormMode() {
+    editingHydrantId = null;
+    const form = document.getElementById("form-hydrant");
+    if (form) delete form.dataset.editingId;
+    const submitBtn = document.getElementById("btn-submit-hydrant") || document.querySelector('#form-hydrant button[type="submit"]');
+    if (submitBtn) submitBtn.textContent = "Hidrant Kaydını Ekle";
+  }
+
+  window.fillHydrantFormForEdit = function(hydId) {
+    if (!canEditOrDelete("Hidrantlar")) {
+      showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
+      return;
+    }
+    const h = (db.Hidrantlar || []).find(r => r.ID === hydId);
+    if (!h) return;
+
+    editingHydrantId = h.ID;
+    switchTab("Hidrantlar");
+
+    const ensureSelectVal = (selId, val) => {
+      const sel = document.getElementById(selId);
+      if (!sel || val === undefined || val === null) return;
+      const strVal = String(val);
+      if (strVal && !Array.from(sel.options).some(o => o.value === strVal)) {
+        const op = document.createElement("option");
+        op.value = strVal;
+        op.textContent = strVal;
+        sel.appendChild(op);
+      }
+      sel.value = strVal;
+    };
+
+    ensureSelectVal("hyd-region", h.Bolge || "");
+    ensureSelectVal("hyd-type", h.Tesis_Turu || "");
+    ensureSelectVal("hyd-status", h.Durumu || "");
+    document.getElementById("hyd-name").value = h.Nokta_Adi || "";
+    document.getElementById("hyd-pressure").value = (h.Basinc_Debi && h.Basinc_Debi !== "-") ? h.Basinc_Debi : "";
+    document.getElementById("hyd-latlng").value = (h.Konum_Lat_Lng && h.Konum_Lat_Lng !== "-") ? h.Konum_Lat_Lng : "";
+    document.getElementById("hyd-address").value = (h.Adres_Tarifi && h.Adres_Tarifi !== "-") ? h.Adres_Tarifi : "";
+    document.getElementById("hyd-date").value = (h.Son_Kontrol_Tarihi && h.Son_Kontrol_Tarihi !== "-") ? h.Son_Kontrol_Tarihi : "";
+    document.getElementById("hyd-desc").value = (h.Aciklama_Marka && h.Aciklama_Marka !== "-") ? h.Aciklama_Marka : "";
+
+    (db.CustomFields?.Hidrantlar || []).forEach(cf => {
+      const el = document.querySelector(`.cf-input-Hidrantlar[data-cf-id="${cf.id}"]`);
+      if (el) el.value = h[cf.label] ?? "";
+    });
+
+    const submitBtn = document.getElementById("btn-submit-hydrant") || document.querySelector('#form-hydrant button[type="submit"]');
+    if (submitBtn) submitBtn.textContent = "Değişiklikleri Kaydet";
+    document.getElementById("hyd-name")?.focus();
+    showToast(`${h.ID} (${h.Nokta_Adi}) sol formda düzenlemeye alındı.`);
+  };
+
+  // HİDRANT EKLEME / GÜNCELLEME
   document.getElementById("form-hydrant").addEventListener("submit", function(e) {
     e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const targetEditId = editingHydrantId || this.dataset.editingId || null;
+    if (targetEditId) {
+      const idx = (db.Hidrantlar || []).findIndex(r => r.ID === targetEditId);
+      if (idx >= 0) {
+        const updatedRow = Object.assign({}, db.Hidrantlar[idx], {
+          Bolge: document.getElementById("hyd-region").value,
+          Nokta_Adi: document.getElementById("hyd-name").value.trim(),
+          Tesis_Turu: document.getElementById("hyd-type").value,
+          Durumu: document.getElementById("hyd-status").value,
+          Konum_Lat_Lng: document.getElementById("hyd-latlng").value.trim() || "36.985030, 35.635160",
+          Adres_Tarifi: document.getElementById("hyd-address").value.trim() || "-",
+          Basinc_Debi: document.getElementById("hyd-pressure").value.trim() || "-",
+          Son_Kontrol_Tarihi: document.getElementById("hyd-date").value || "-",
+          Aciklama_Marka: document.getElementById("hyd-desc").value.trim() || "-"
+        }, collectCustomFieldValues("Hidrantlar"));
+
+        db.Hidrantlar[idx] = updatedRow;
+        saveDb();
+        syncToGas({ sheet: "Hidrantlar", action: "upsert", row: updatedRow });
+        resetHydrantFormMode();
+        this.reset();
+        setDefaultDates();
+        renderAll();
+        renderHydrantMapMarkers();
+        showToast(`${targetEditId} hidrant kaydı güncellendi.`);
+        return;
+      }
+      resetHydrantFormMode();
+    }
+
     const row = Object.assign({
       ID: nextId("HDR", db.Hidrantlar),
       Bolge: document.getElementById("hyd-region").value,
@@ -2922,6 +3008,10 @@ function doPost(e) {
 
   // KAYIT DÜZENLEME (Admin veya 1 Saatlik Süreli Yetki Sahibi)
   window.openEditModal = function(sheetKey, recordId) {
+    if (sheetKey === "Hidrantlar") {
+      window.fillHydrantFormForEdit(recordId);
+      return;
+    }
     if (!canEditOrDelete(sheetKey)) {
       showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
       return;
@@ -2963,6 +3053,9 @@ function doPost(e) {
   // SİLME / SİLME TALEBİ İŞLEMİ (Personel yetkisiz silme yapamaz; silindiğinde Google Sheet'ten de silinir)
   window.requestOrDelete = function(sheetKey, recordId, summaryText) {
     if (canEditOrDelete(sheetKey)) {
+      if (sheetKey === "Hidrantlar" && editingHydrantId === recordId) {
+        resetHydrantFormMode();
+      }
       db[sheetKey] = db[sheetKey].filter(item => item.ID !== recordId);
       saveDb();
       syncToGas({ sheet: sheetKey, action: "delete", id: recordId });
@@ -3801,23 +3894,9 @@ function doPost(e) {
   // 5 & 7. Hidrant ve Arac Arizalarinda Duzenle butonuna basilinca sol formda doldurma
   const origOpenEditModal = window.openEditModal;
   window.openEditModal = function(sheetKey, recordId) {
-    if (sheetKey === "Hidrantlar" && canEditOrDelete("Hidrantlar")) {
-      const h = (db.Hidrantlar || []).find(r => r.ID === recordId);
-      if (h) {
-        switchTab("Hidrantlar");
-        document.getElementById("hyd-region").value = h.Bolge || "";
-        document.getElementById("hyd-type").value = h.Tesis_Turu || "";
-        document.getElementById("hyd-name").value = h.Nokta_Adi || "";
-        document.getElementById("hyd-status").value = h.Durumu || "";
-        document.getElementById("hyd-pressure").value = h.Basinc_Debi || "";
-        document.getElementById("hyd-latlng").value = h.Konum_Lat_Lng || "";
-        document.getElementById("hyd-address").value = h.Adres_Tarifi || "";
-        document.getElementById("hyd-date").value = h.Son_Kontrol_Tarihi || "";
-        document.getElementById("hyd-desc").value = h.Aciklama_Marka || "";
-        document.getElementById("form-hydrant").dataset.editingId = recordId;
-        showToast(`${recordId} sol formda düzenlemeye alındı.`);
-        return;
-      }
+    if (sheetKey === "Hidrantlar") {
+      window.fillHydrantFormForEdit(recordId);
+      return;
     }
     if (sheetKey === "Arac_Arizalari" && canEditOrDelete("Arac_Arizalari")) {
       const f = (db.Arac_Arizalari || []).find(r => r.ID === recordId);
@@ -4431,6 +4510,10 @@ function doPost(e) {
 
   const _prevOpenEditModal = window.openEditModal;
   window.openEditModal = function(sheetKey, recordId) {
+    if (sheetKey === "Hidrantlar") {
+      window.fillHydrantFormForEdit(recordId);
+      return;
+    }
     if (sheetKey === "Firmalar") {
       if (!canEditOrDelete("Firmalar")) {
         showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
@@ -4669,36 +4752,6 @@ function doPost(e) {
     showToast(`${pr.ID} sunum formu düzenlemeye alındı.`);
   };
 
-  // Hidrant ve Araç Arızaları sol form submit yakalayıcıları
-  document.getElementById("form-hydrant")?.addEventListener("submit", function(e) {
-    const editId = this.dataset.editingId;
-    if (!editId) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const idx = (db.Hidrantlar || []).findIndex(r => r.ID === editId);
-    if (idx >= 0) {
-      db.Hidrantlar[idx] = Object.assign({}, db.Hidrantlar[idx], {
-        Bolge: document.getElementById("hyd-region").value,
-        Nokta_Adi: document.getElementById("hyd-name").value.trim(),
-        Tesis_Turu: document.getElementById("hyd-type").value,
-        Durumu: document.getElementById("hyd-status").value,
-        Konum_Lat_Lng: document.getElementById("hyd-latlng").value.trim() || "36.985030, 35.635160",
-        Adres_Tarifi: document.getElementById("hyd-address").value.trim() || "-",
-        Basinc_Debi: document.getElementById("hyd-pressure").value.trim() || "-",
-        Son_Kontrol_Tarihi: document.getElementById("hyd-date").value || "-",
-        Aciklama_Marka: document.getElementById("hyd-desc").value.trim() || "-"
-      }, collectCustomFieldValues("Hidrantlar"));
-      saveDb();
-      syncToGas({ sheet: "Hidrantlar", action: "upsert", row: db.Hidrantlar[idx] });
-      showToast(`${editId} hidrant kaydı güncellendi.`);
-    }
-    delete this.dataset.editingId;
-    this.reset();
-    setDefaultDates();
-    renderAll();
-    renderHydrantMapMarkers();
-  }, true);
-
   document.getElementById("form-fault")?.addEventListener("submit", function(e) {
     const editId = this.dataset.editingId;
     if (!editId) return;
@@ -4838,6 +4891,10 @@ function doPost(e) {
   // openEditModal yönlendirmesini tüm sekmeler için sol forma bağla
   const _finalOpenEditModal = window.openEditModal;
   window.openEditModal = function(sheetKey, recordId) {
+    if (sheetKey === "Hidrantlar") {
+      window.fillHydrantFormForEdit(recordId);
+      return;
+    }
     if (sheetKey === "Gunluk_Log") {
       if (!canEditOrDelete("Gunluk_Log")) { showToast("Bu sekmede düzenleme yetkiniz bulunmuyor."); return; }
       window.fillLogFormForEdit(recordId);
@@ -4867,14 +4924,13 @@ function doPost(e) {
     _origRenderAnn();
     const box = document.getElementById("ann-list");
     if (!box) return;
-    (db.Duyurular || []).forEach((a, i) => {
-      const card = box.children[i];
-      if (!card || !canEditOrDelete("Duyurular")) return;
-      const actDiv = card.querySelector(".action-btns");
-      if (actDiv && !actDiv.querySelector(".btn-left-edit")) {
+    (db.Duyurular || []).forEach((a, idx) => {
+      const cardEl = box.children[idx];
+      const actDiv = cardEl ? cardEl.querySelector(".action-btns") : null;
+      if (actDiv && canEditOrDelete("Duyurular") && !actDiv.querySelector(".btn-left-edit-ann")) {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "btn btn-sm btn-warning btn-left-edit";
+        b.className = "btn btn-sm btn-warning btn-left-edit-ann";
         b.textContent = "Düzenle";
         b.onclick = () => window.fillAnnFormForEdit(a.ID);
         actDiv.prepend(b);
@@ -4885,40 +4941,49 @@ function doPost(e) {
   const _origRenderEdu = renderEducation;
   renderEducation = function() {
     _origRenderEdu();
-    const eduBody = document.getElementById("tbody-edu");
-    if (eduBody && canEditOrDelete("Egitim")) {
-      Array.from(eduBody.querySelectorAll("tr")).forEach((tr, i) => {
-        const ed = (db.Egitim || [])[i];
-        const actTd = tr.querySelector(".action-btns");
-        if (ed && actTd && !actTd.querySelector(".btn-left-edit")) {
+    const eduTbody = document.getElementById("tbody-edu");
+    if (eduTbody && canEditOrDelete("Egitim")) {
+      Array.from(eduTbody.querySelectorAll("tr")).forEach((tr, idx) => {
+        const ed = (db.Egitim || [])[idx];
+        const actTd = tr.lastElementChild;
+        if (ed && actTd && !actTd.querySelector(".btn-left-edit-edu")) {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "btn btn-sm btn-warning btn-left-edit";
+          b.className = "btn btn-sm btn-warning btn-left-edit-edu";
           b.textContent = "Düzenle";
           b.onclick = () => window.fillEduFormForEdit(ed.ID);
           actTd.prepend(b);
         }
       });
     }
-    const presBody = document.getElementById("tbody-pres");
-    if (presBody && canEditOrDelete("Sunumlar")) {
-      Array.from(presBody.querySelectorAll("tr")).forEach((tr, i) => {
-        const pr = (db.Sunumlar || [])[i];
-        if (!pr) return;
-        let actTd = tr.querySelector(".pres-act-td");
-        if (!actTd) {
-          actTd = document.createElement("td");
-          actTd.className = "pres-act-td action-btns";
-          tr.appendChild(actTd);
-        }
-        if (!actTd.querySelector(".btn-left-edit")) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "btn btn-sm btn-warning btn-left-edit";
-          b.textContent = "Düzenle";
-          b.onclick = () => window.fillPresFormForEdit(pr.ID);
-          actTd.appendChild(b);
-        }
+
+    const presTbody = document.getElementById("tbody-pres");
+    if (presTbody && canEditOrDelete("Sunumlar")) {
+      const headRow = presTbody.closest("table")?.querySelector("thead tr");
+      if (headRow && !headRow.querySelector(".th-pres-actions")) {
+        const th = document.createElement("th");
+        th.className = "th-pres-actions";
+        th.textContent = "İşlem";
+        headRow.appendChild(th);
+      }
+      Array.from(presTbody.querySelectorAll("tr")).forEach((tr, idx) => {
+        const pr = (db.Sunumlar || [])[idx];
+        if (!pr || tr.querySelector(".td-pres-actions")) return;
+        const td = document.createElement("td");
+        td.className = "td-pres-actions action-btns";
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-sm btn-warning";
+        editBtn.textContent = "Düzenle";
+        editBtn.onclick = () => window.fillPresFormForEdit(pr.ID);
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-sm btn-danger";
+        delBtn.textContent = "Sil";
+        delBtn.onclick = () => requestOrDelete("Sunumlar", pr.ID, pr.Baslik);
+        td.appendChild(editBtn);
+        td.appendChild(delBtn);
+        tr.appendChild(td);
       });
     }
   };
