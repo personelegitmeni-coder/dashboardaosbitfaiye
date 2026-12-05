@@ -2,7 +2,7 @@
 
 
 TXT simgesi
-AOSB_Itfaiye_Portali_Guncel_v3
+AOSB_Itfaiye_Portali_Guncel_v4
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -1951,8 +1951,16 @@ function doPost(e) {
       return;
     }
     try {
-      const res = await fetch(url);
-      const json = await res.json();
+      const sep = url.indexOf("?") === -1 ? "?" : "&";
+      const res = await fetch(url + sep + "_t=" + Date.now(), { method: "GET", redirect: "follow" });
+      const rawText = await res.text();
+      let json = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch (parseErr) {
+        showToast("Apps Script JSON dönmedi (Erişim: 'Herkes' ve 'Yeni sürüm' dağıtımı kontrol edin).");
+        return;
+      }
       if (json && json.ok && json.data) {
         Object.keys(json.data).forEach(sheetName => {
           if (Array.isArray(db[sheetName]) && Array.isArray(json.data[sheetName])) {
@@ -1966,9 +1974,11 @@ function doPost(e) {
         populateSelects();
         renderAll();
         showToast("Google Sheet verileri siteyle eşitlendi.");
+      } else {
+        showToast("Sheet yanıtı beklenen formatta değil.");
       }
     } catch (e) {
-      showToast("Sheet verisi çekilirken bağlantı/CORS kontrolü yapın.");
+      showToast("Bağlantı hatası: Web uygulamasının 'Herkes'e açık olduğunu ve yeni dağıtım alındığını kontrol edin.");
     }
   }
 
