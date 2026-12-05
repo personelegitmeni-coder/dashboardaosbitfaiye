@@ -1,8 +1,8 @@
 
 
 
-HTML simgesi
-AOSB_Itfaiye_Portal_Guncel
+TXT simgesi
+AOSB_Itfaiye_Portali_Guncel
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -826,7 +826,6 @@ AOSB_Itfaiye_Portal_Guncel
         <div class="notif-dropdown" id="notif-dropdown"></div>
       </div>
       <button type="button" id="btn-sync-now" class="btn btn-sm btn-info no-print">Sheet Senkronize</button>
-      <button type="button" id="btn-apps-script" class="btn btn-sm btn-outline no-print">Sheets / Apps Script Bağlantısı</button>
       <button type="button" id="btn-logout" class="btn btn-sm btn-danger no-print">Çıkış Yap</button>
     </div>
   </header>
@@ -1722,7 +1721,7 @@ AOSB_Itfaiye_Portal_Guncel
       </p>
       <div class="form-group">
         <label>Apps Script Web App URL</label>
-        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec">
+        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec" value="https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec">
       </div>
       <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
         <button type="button" id="btn-save-gas" class="btn btn-sm btn-success">URL'yi Kaydet ve Senkronize Et</button>
@@ -1809,9 +1808,6 @@ function doPost(e) {
   const STORAGE_KEY = "AOSB_ITFAIYE_PORTAL_V2026_12_FULL";
   const GAS_URL_KEY = "AOSB_ITFAIYE_GAS_URL";
   const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzHkWSYwEd7b8LJSAWmMbTUj5XbaN_kJtBDztZFCxLRSEMdjNhsIi2KaEuvNy9C2bFNYw/exec";
-  if (!localStorage.getItem(GAS_URL_KEY)) {
-    localStorage.setItem(GAS_URL_KEY, DEFAULT_GAS_URL);
-  }
 
   const ALL_TABS_META = [
     { id: "Gunluk_Log", label: "Olay Log", visible: true },
@@ -3378,10 +3374,13 @@ function doPost(e) {
 
   // SHEET SENKRONİZE & APPS SCRIPT MODAL
   document.getElementById("btn-sync-now").addEventListener("click", pullFromGas);
-  document.getElementById("btn-apps-script").addEventListener("click", () => {
-    document.getElementById("gas-url-input").value = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
-    document.getElementById("modal-script").classList.add("open");
-  });
+  const btnAppsScript = document.getElementById("btn-apps-script");
+  if (btnAppsScript) {
+    btnAppsScript.addEventListener("click", () => {
+      document.getElementById("gas-url-input").value = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+      document.getElementById("modal-script").classList.add("open");
+    });
+  }
   document.getElementById("close-modal-script").addEventListener("click", () => {
     document.getElementById("modal-script").classList.remove("open");
   });
@@ -3404,4 +3403,4 @@ function doPost(e) {
 </script>
 </body>
 </html>
-Analiz ediliyor
+Kodda işlendi ve analiz edildi
