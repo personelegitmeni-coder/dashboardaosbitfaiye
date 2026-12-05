@@ -1,8 +1,3 @@
-
-
-
-TXT simgesi
-AOSB_Itfaiye_Portali_Guncel_v5
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -838,6 +833,13 @@ AOSB_Itfaiye_Portali_Guncel_v5
 
     <!-- MODÜL 1: GÜNLÜK OLAY LOG -->
     <section id="tab-Gunluk_Log" class="module-section">
+      <div class="card" id="user-incident-summary-card">
+        <div class="card-header">
+          <h3 id="user-incident-summary-title">Olay Türü Katılım Özeti</h3>
+          <span class="badge badge-info" id="user-incident-total-badge">0 Olay</span>
+        </div>
+        <div class="card-body" id="user-incident-summary-body"></div>
+      </div>
       <div class="grid-2">
         <div class="card form-col">
           <div class="card-header">
@@ -896,6 +898,7 @@ AOSB_Itfaiye_Portali_Guncel_v5
                 <textarea id="log-desc" class="form-control" rows="3" placeholder="Müdahale detayları, kullanılan ekipman ve sonuç..." required></textarea>
               </div>
 
+              <div id="log-staff-stats" style="margin-bottom:10px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:12px;"></div>
               <div id="custom-fields-Gunluk_Log"></div>
               <button type="submit" class="btn btn-primary">Olay Kaydını Ekle</button>
             </form>
@@ -973,10 +976,7 @@ AOSB_Itfaiye_Portali_Guncel_v5
                     <button type="button" id="btn-firm-gps" class="btn btn-sm btn-info">Konum Çek</button>
                   </div>
                 </div>
-                <div class="form-group">
-                  <label>Resim / Kroki URL</label>
-                  <input type="text" id="firm-img" class="form-control" placeholder="https://...">
-                </div>
+
               </div>
               <div id="custom-fields-Firmalar"></div>
               <button type="submit" class="btn btn-primary" id="btn-submit-firm">Firmayı Kaydet</button>
@@ -1102,6 +1102,13 @@ AOSB_Itfaiye_Portali_Guncel_v5
               </select>
             </div>
             <div id="hydrant-map" class="map-box"></div>
+            <div class="card" style="margin-bottom:12px; background:#f8fafc;">
+              <div class="card-header">
+                <h3>Konuma Göre 2 km İçindeki En Yakın 5 Sağlam Hidrant</h3>
+                <button type="button" class="btn btn-sm btn-info" id="btn-refresh-nearest-hyd">Konumumu Güncelle</button>
+              </div>
+              <div class="card-body" id="nearest-hydrants-box" style="padding:10px 14px; font-size:12px;">Konum hesaplanıyor...</div>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1246,7 +1253,7 @@ AOSB_Itfaiye_Portali_Guncel_v5
               <div class="form-row">
                 <div class="form-group">
                   <label>Onarım Tarih / Saat</label>
-                  <input type="text" id="fault-repair-time" class="form-control" placeholder="- veya gg.aa.yyyy ss:dd">
+                  <input type="datetime-local" id="fault-repair-time" class="form-control">
                 </div>
                 <div class="form-group">
                   <label>Onaran Yetkili</label>
@@ -1300,7 +1307,9 @@ AOSB_Itfaiye_Portali_Guncel_v5
             <form id="form-equip">
               <div class="form-group">
                 <label>Malzeme / Ekipman Adı</label>
-                <input type="text" id="equip-name" class="form-control" placeholder="Örn: Nozul, SCBA Maske, Hortum, Ayırıcı" required>
+                <input type="text" id="equip-name" class="form-control" list="equip-name-datalist" placeholder="Örn: Nozul, SCBA Maske, Hortum, Ayırıcı" required>
+                <datalist id="equip-name-datalist"></datalist>
+                <div id="equip-same-suggestion" style="font-size:11px; color:var(--info); margin-top:4px; font-weight:600;"></div>
               </div>
               <div class="form-row">
                 <div class="form-group">
@@ -1345,6 +1354,10 @@ AOSB_Itfaiye_Portali_Guncel_v5
                 </thead>
                 <tbody id="tbody-equip"></tbody>
               </table>
+            </div>
+            <div style="margin-top:14px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
+              <h4 style="font-size:13px; font-weight:800; margin-bottom:8px;">Aynı Ürün Toplam Adet Özeti</h4>
+              <div id="equip-totals-summary" style="display:flex; flex-wrap:wrap; gap:8px; font-size:12px;"></div>
             </div>
           </div>
         </div>
@@ -1405,17 +1418,24 @@ AOSB_Itfaiye_Portali_Guncel_v5
               </div>
               <div class="form-row">
                 <div class="form-group">
+                  <label>Eğitim Tarihi</label>
+                  <input type="date" id="edu-date" class="form-control" required>
+                </div>
+                <div class="form-group">
                   <label>Süresi</label>
                   <input type="text" id="edu-dur" class="form-control" placeholder="Örn: 40 dk" required>
                 </div>
-                <div class="form-group">
-                  <label>Durum</label>
-                  <select id="edu-status" class="form-control"></select>
-                </div>
               </div>
               <div class="form-group">
-                <label>Eğitimi Veren Personel</label>
-                <input type="text" id="edu-trainer" class="form-control" required>
+                <label>Durum</label>
+                <select id="edu-status" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label>Eğitimi Veren Personel (Kayıtlı Personel Seç veya Manuel Gir)</label>
+                <div class="form-row">
+                  <select id="edu-trainer-select" class="form-control"></select>
+                  <input type="text" id="edu-trainer" class="form-control" placeholder="Manuel isim yazın veya seçin" required>
+                </div>
               </div>
               <div class="form-group">
                 <label>Açıklama / Not</label>
@@ -1464,6 +1484,7 @@ AOSB_Itfaiye_Portali_Guncel_v5
             <input type="text" id="pres-title" class="form-control" placeholder="Sunum başlığı" required>
             <input type="text" id="pres-link" class="form-control" placeholder="Google Drive / Sunum bağlantısı" required>
             <input type="text" id="pres-desc" class="form-control" placeholder="Kısa açıklama">
+            <input type="date" id="pres-pub-date" class="form-control" title="Yayınlanma Tarihi" required>
             <button type="submit" class="btn btn-sm btn-info">Sunum Ekle</button>
           </form>
           <div class="table-wrap">
@@ -1594,6 +1615,198 @@ AOSB_Itfaiye_Portali_Guncel_v5
           </div>
         </div>
       </div>
+
+      <div class="card list-col">
+        <div class="card-header">
+          <h3>Personel İletişim, Belge ve İzin Bilgileri Özeti</h3>
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ad Soyad</th>
+                  <th>TC / Telefon / Kan</th>
+                  <th>Yakını & Tel</th>
+                  <th>Nomex / Ayakkabı / Kıyafet</th>
+                  <th>Ehliyet / İlk Yardım Son</th>
+                  <th>İzin (Çıkış - Dönüş / Kalan)</th>
+                  <th>Ek Bilgiler</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-staff-details-bottom"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODÜL 12: PERSONEL BİLGİLERİ -->
+    <section id="tab-Personel_Bilgileri" class="module-section">
+      <div class="grid-2">
+        <div class="card form-col">
+          <div class="card-header">
+            <h3>Personel Özlük, Kıyafet, Belge ve İzin Kartı</h3>
+          </div>
+          <div class="card-body">
+            <form id="form-personel-bilgi">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Personel Seç (veya Yeni Ad Yaz)</label>
+                  <select id="pb-personel-select" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                  <label>Ad Soyad</label>
+                  <input type="text" id="pb-ad-soyad" class="form-control" required>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>TC Kimlik No</label>
+                  <input type="text" id="pb-tc" class="form-control" maxlength="11" required>
+                </div>
+                <div class="form-group">
+                  <label>Telefon</label>
+                  <input type="text" id="pb-telefon" class="form-control" placeholder="05xx xxx xx xx">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Kan Grubu</label>
+                  <select id="pb-kan" class="form-control">
+                    <option value="">Seçiniz</option>
+                    <option value="A Rh+">A Rh+</option>
+                    <option value="A Rh-">A Rh-</option>
+                    <option value="B Rh+">B Rh+</option>
+                    <option value="B Rh-">B Rh-</option>
+                    <option value="AB Rh+">AB Rh+</option>
+                    <option value="AB Rh-">AB Rh-</option>
+                    <option value="0 Rh+">0 Rh+</option>
+                    <option value="0 Rh-">0 Rh-</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Aile Yakını Adı</label>
+                  <input type="text" id="pb-yakini-ad" class="form-control" placeholder="Yakını adı soyadı">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Aile Yakını Telefonu</label>
+                  <input type="text" id="pb-yakini-tel" class="form-control" placeholder="05xx xxx xx xx">
+                </div>
+                <div class="form-group">
+                  <label>Nomex Beden Ölçüleri</label>
+                  <input type="text" id="pb-nomex" class="form-control" placeholder="Örn: 52 / L">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Ayakkabı Numarası</label>
+                  <input type="text" id="pb-ayakkabi" class="form-control" placeholder="Örn: 43">
+                </div>
+                <div class="form-group">
+                  <label>Pantolon Bedeni</label>
+                  <input type="text" id="pb-pantolon" class="form-control" placeholder="Örn: 42 / L">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Ceket / Mont Bedeni</label>
+                  <input type="text" id="pb-ceket" class="form-control" placeholder="Örn: L / XL">
+                </div>
+                <div class="form-group">
+                  <label>Tişört Bedeni</label>
+                  <input type="text" id="pb-tisort" class="form-control" placeholder="Örn: L">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Ehliyet Belgesi</label>
+                  <input type="text" id="pb-ehliyet" class="form-control" placeholder="Örn: C / CE / G Sınıfı">
+                </div>
+                <div class="form-group">
+                  <label>İlkyardımcı Belgesi Son Geçerlilik</label>
+                  <input type="date" id="pb-ilkyardim-son" class="form-control">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Yıllık İzin Hakkı (Gün)</label>
+                  <input type="number" id="pb-izin-hakki" class="form-control" min="0" value="20">
+                </div>
+                <div class="form-group">
+                  <label>Kullanılan / Planlanan İzin (Gün)</label>
+                  <input type="number" id="pb-izin-kullanilan" class="form-control" min="0" value="0">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>İzin Çıkış Tarihi</label>
+                  <input type="date" id="pb-izin-cikis" class="form-control">
+                </div>
+                <div class="form-group">
+                  <label>İzin Dönüş Tarihi</label>
+                  <input type="date" id="pb-izin-donus" class="form-control">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Kalan İzin Günü (Otomatik Hesaplanır)</label>
+                <input type="text" id="pb-izin-kalan" class="form-control" readonly style="background:#f1f5f9; font-weight:800;">
+              </div>
+
+              <div class="form-group">
+                <label>Ek Bilgiler</label>
+                <textarea id="pb-ek-bilgi" class="form-control" rows="2" placeholder="Sertifikalar, özel notlar, vardiya notları..."></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary">Personel Bilgilerini Kaydet</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card list-col">
+          <div class="card-header">
+            <h2>Personel Bilgileri, Belge ve Yıllık İzin Çizelgesi</h2>
+            <div class="action-btns">
+              <button type="button" onclick="printListOnly()" class="btn btn-sm btn-outline">PDF / Yazdır</button>
+              <button type="button" onclick="exportTableToExcel('Personel_Bilgileri')" class="btn btn-sm btn-success">Excel İndir</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toolbar">
+              <input type="text" id="search-pb" class="form-control" placeholder="Ad soyad, TC, kan grubu veya ehliyet ara...">
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Personel / TC</th>
+                    <th>Telefon / Kan</th>
+                    <th>Yakını & Tel</th>
+                    <th>Nomex / Kıyafet / Ayakkabı</th>
+                    <th>Ehliyet / İlk Yardım</th>
+                    <th>İzin Çıkış - Dönüş</th>
+                    <th>Kalan İzin</th>
+                    <th>Ek Bilgiler</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-pb"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- MODÜL 11: KAPSAMLI ADMİN KONTROL PANELİ -->
@@ -1679,10 +1892,24 @@ AOSB_Itfaiye_Portali_Guncel_v5
               </div>
             </form>
 
-            <form id="form-plate-add" class="toolbar" style="margin-bottom:14px;">
+            <form id="form-plate-add" class="toolbar" style="margin-bottom:10px;">
               <input type="text" id="new-plate-input" class="form-control" placeholder="Yeni araç plakası ekle (Örn: 01 AOSB 04)" required>
               <button type="submit" class="btn btn-sm btn-info">Plaka Ekle</button>
             </form>
+            <div class="toolbar" style="margin-bottom:14px;">
+              <select id="delete-plate-select" class="form-control"></select>
+              <button type="button" id="btn-delete-plate" class="btn btn-sm btn-danger">Plaka Sil</button>
+            </div>
+
+            <div class="toolbar" style="margin-bottom:10px;">
+              <select id="admin-tanim-category-select" class="form-control"></select>
+              <input type="text" id="admin-tanim-add-input" class="form-control" placeholder="Seçili alan içeriğine yeni değer ekle..." required>
+              <button type="button" id="btn-admin-tanim-add" class="btn btn-sm btn-info">İçerik Ekle</button>
+            </div>
+            <div class="toolbar" style="margin-bottom:14px;">
+              <select id="admin-tanim-delete-select" class="form-control"></select>
+              <button type="button" id="btn-admin-tanim-delete" class="btn btn-sm btn-danger">İçerik Sil</button>
+            </div>
 
             <div class="table-wrap">
               <table>
@@ -1697,6 +1924,8 @@ AOSB_Itfaiye_Portali_Guncel_v5
                 <tbody id="tbody-perm-summary"></tbody>
               </table>
             </div>
+
+
           </div>
         </div>
       </div>
@@ -1704,7 +1933,7 @@ AOSB_Itfaiye_Portali_Guncel_v5
   </main>
 
   <footer class="footer-note">
-    Adana Hacı Sabancı Organize Sanayi Bölgesi İtfaiye Müdürlüğü • Operasyon ve Yönetim Portalı • MRTORTC_Itfaiye_Portal_DB Senkronizasyonlu
+    Adana Hacı Sabancı Organize Sanayi Bölgesi İtfaiye Müdürlüğü • Operasyon ve Yönetim Portalı • mrtortcitf2 Senkronizasyonlu
   </footer>
 </div>
 
@@ -1712,16 +1941,16 @@ AOSB_Itfaiye_Portali_Guncel_v5
 <div class="modal-backdrop" id="modal-script">
   <div class="modal-card">
     <div class="modal-header">
-      <h3>Google Sheets & Apps Script Senkronizasyon Ayarı (MRTORTC_Itfaiye_Portal_DB)</h3>
+      <h3>Google Sheets & Apps Script Senkronizasyon Ayarı (mrtortcitf2)</h3>
       <button type="button" class="modal-close" id="close-modal-script">✕</button>
     </div>
     <div class="modal-body">
       <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-        <strong>MRTORTC_Itfaiye_Portal_DB</strong> dosyanızdaki tüm sekmelerle çift yönlü senkronizasyon (ekleme, silme ve güncelleme) için Apps Script Web App URL'sini girin.
+        <strong>mrtortcitf2</strong> dosyanızdaki tüm sekmelerle çift yönlü senkronizasyon (ekleme, silme ve güncelleme) için Apps Script Web App URL'sini girin.
       </p>
       <div class="form-group">
         <label>Apps Script Web App URL</label>
-        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec" value="https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec">
+        <input type="text" id="gas-url-input" class="form-control" placeholder="https://script.google.com/macros/s/AKfycbyjncOdREMfivnW2WPI70V4fr3YVxBFcUdE8V_fapaeBra3HpardsvtNIDcp0LsvwH1xQ/exec" value="https://script.google.com/macros/s/AKfycbyjncOdREMfivnW2WPI70V4fr3YVxBFcUdE8V_fapaeBra3HpardsvtNIDcp0LsvwH1xQ/exec">
       </div>
       <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
         <button type="button" id="btn-save-gas" class="btn btn-sm btn-success">URL'yi Kaydet ve Senkronize Et</button>
@@ -1812,7 +2041,7 @@ function doPost(e) {
 (function() {
   const STORAGE_KEY = "AOSB_ITFAIYE_PORTAL_V2026_12_FULL";
   const GAS_URL_KEY = "AOSB_ITFAIYE_GAS_URL";
-  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz3fkAxMNeJjXINnc45ewhisg5jih9J54CNnGppBuARCt2LSRDQpXfTI6KKyMvMp5dS/exec";
+  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyjncOdREMfivnW2WPI70V4fr3YVxBFcUdE8V_fapaeBra3HpardsvtNIDcp0LsvwH1xQ/exec";
 
   const ALL_TABS_META = [
     { id: "Gunluk_Log", label: "Olay Log", visible: true },
@@ -1884,7 +2113,7 @@ function doPost(e) {
     Tanimlar: {
       Olay_Turu: ["Fabrika Yangını", "Açık Alan / Ot Yangını", "Araç Yangını", "Trafik Kazası / Kurtarma", "Kimyasal / ADR Sızıntı", "Asılsız İhbar / Diğer"],
       Birim: ["İtfaiye Merkez Binası", "1. Bölge İstasyonu", "2. Bölge İstasyonu", "3. Bölge İstasyonu", "4. Bölge İstasyonu"],
-      Plaka: ["01YS955"],
+      Plaka: [],
       YSC_Tur: ["KKT (Kuru Kimyevi Toz)", "CO2 (Karbondioksit)", "Köpüklü"],
       YSC_KG: ["6 KG", "12 KG", "50 KG"],
       YSC_Durum: ["Faal", "Gayrifaal", "Doluma Gidecek"],
@@ -2245,7 +2474,7 @@ function doPost(e) {
     fillSelect("ysc-type", db.Tanimlar.YSC_Tur, false);
     fillSelect("ysc-kg", db.Tanimlar.YSC_KG, false);
     fillSelect("ysc-status", db.Tanimlar.YSC_Durum, false);
-    fillSelect("fault-plate", db.Tanimlar.Plaka, false);
+    fillSelect("fault-plate", db.Tanimlar.Plaka, db.Tanimlar.Plaka.length ? false : "Henüz plaka eklenmedi");
     fillSelect("equip-plate", db.Tanimlar.Plaka, false);
     fillSelect("edu-status", db.Tanimlar.Egitim_Durum, false);
 
@@ -2443,7 +2672,7 @@ function doPost(e) {
       Telefon: document.getElementById("firm-phone").value.trim() || "-",
       Mail: document.getElementById("firm-mail").value.trim() || "-",
       Konum_Lat_Lng: document.getElementById("firm-latlng").value.trim() || "-",
-      Resim_URL: document.getElementById("firm-img").value.trim(),
+      Resim_URL: "",
       Kayit_Eden_Personel: currentUser.Ad_Soyad,
       Kayit_Eden_TC: currentUser.TC_Kimlik,
       Onay_Durumu: approvalStatus,
@@ -2587,9 +2816,11 @@ function doPost(e) {
   document.getElementById("form-edu").addEventListener("submit", function(e) {
     e.preventDefault();
     const eduName = document.getElementById("edu-name").value.trim();
+    const eduDate = document.getElementById("edu-date")?.value || "-";
     const row = {
       ID: nextId("EGT", db.Egitim),
       Sira_No: db.Egitim.length + 1,
+      Egitim_Tarihi: eduDate,
       Egitim_Adi: eduName,
       Suresi: document.getElementById("edu-dur").value.trim(),
       Durum: document.getElementById("edu-status").value,
@@ -2597,7 +2828,7 @@ function doPost(e) {
       Egitimi_Veren_Personel: document.getElementById("edu-trainer").value.trim()
     };
     db.Egitim.unshift(row);
-    addNotification("Eğitim", `Yeni Eğitim / Tatbikat: ${eduName}`, "TUMU");
+    addNotification("Eğitim", `Yeni Eğitim / Tatbikat: ${eduName} (${eduDate})`, "TUMU");
     saveDb();
     syncToGas({ sheet: "Egitim", action: "upsert", row });
     this.reset();
@@ -3227,7 +3458,7 @@ function doPost(e) {
           <td><strong>${escapeHtml(h.Nokta_Adi)}</strong><br><span style="color:var(--muted)">${escapeHtml(h.Bolge)}</span></td>
           <td>${escapeHtml(h.Tesis_Turu)}<br><span class="badge ${badgeCls}">${escapeHtml(h.Durumu)}</span></td>
           <td>${escapeHtml(h.Basinc_Debi)}<br><span style="color:var(--muted)">${escapeHtml(h.Son_Kontrol_Tarihi)}</span></td>
-          <td>${escapeHtml(h.Konum_Lat_Lng)}<br><span style="color:var(--muted)">${escapeHtml(h.Adres_Tarifi)}</span></td>
+          <td><button type="button" class="go-link" onclick="goToHydrantOnMap('${escapeHtml(h.ID)}')">Hidranta Git</button><br><span style="color:var(--muted)">${escapeHtml(h.Adres_Tarifi)}</span></td>
           <td>${escapeHtml(h.Aciklama_Marka)}</td>
           <td class="action-btns">
             ${actionButtonsHtml("Hidrantlar", h.ID, h.Nokta_Adi)}
@@ -3243,7 +3474,7 @@ function doPost(e) {
     const q = (document.getElementById("search-ysc").value || "").toLowerCase();
     const tbody = document.getElementById("tbody-ysc");
     const rows = db.YSC_Cihazlari.filter(y =>
-      !q || `${y.ID} ${y.Birim} ${y.YSC_Adresi} ${y.Tur} ${y.Aciklama}`.toLowerCase().includes(q)
+      !q || `${y.ID} ${y.Birim} ${y.YSC_Adresi} ${y.Tur} ${y.KG || ""} ${y.Durum || ""} ${y.Aciklama} ${y.Personel || ""}`.toLowerCase().includes(q)
     );
     tbody.innerHTML = rows.map(y => {
       const cls = y.Durum === "Faal" ? "badge-success" : (y.Durum === "Gayrifaal" ? "badge-danger" : "badge-warning");
@@ -3322,7 +3553,7 @@ function doPost(e) {
       <tr>
         <td><strong>${escapeHtml(ed.ID)}</strong></td>
         <td>${escapeHtml(ed.Sira_No)}</td>
-        <td><strong>${escapeHtml(ed.Egitim_Adi)}</strong></td>
+        <td><strong>${escapeHtml(ed.Egitim_Adi)}</strong>${ed.Egitim_Tarihi && ed.Egitim_Tarihi !== "-" ? `<br><span style="color:var(--muted)">Tarih: ${escapeHtml(ed.Egitim_Tarihi)}</span>` : ""}</td>
         <td>${escapeHtml(ed.Suresi)} • <span class="badge badge-info">${escapeHtml(ed.Durum)}</span></td>
         <td>${escapeHtml(ed.Egitimi_Veren_Personel)}<br><span style="color:var(--muted)">${escapeHtml(ed.Aciklama)}</span></td>
         <td class="action-btns">
@@ -3435,8 +3666,893 @@ function doPost(e) {
   document.getElementById("close-modal-detail").addEventListener("click", () => {
     document.getElementById("modal-detail").classList.remove("open");
   });
+
+  // Yeni sekmeleri ALL_TABS_META ve DEFAULT_DB'ye bagla
+  if (!ALL_TABS_META.some(t => t.id === "Personel_Bilgileri")) {
+    ALL_TABS_META.splice(10, 0, { id: "Personel_Bilgileri", label: "Personel Bilgileri", visible: true });
+  }
+  if (!db.TabConfig.some(t => t.id === "Personel_Bilgileri")) {
+    db.TabConfig.splice(10, 0, { id: "Personel_Bilgileri", label: "Personel Bilgileri", visible: true });
+  }
+  if (!Array.isArray(db.Personel_Bilgileri)) {
+    db.Personel_Bilgileri = db.Personeller.map(p => ({
+      ID: "PB-" + p.TC_Kimlik.slice(-4),
+      Ad_Soyad: p.Ad_Soyad,
+      TC_Kimlik: p.TC_Kimlik,
+      Telefon: "-",
+      Kan_Grubu: "-",
+      Yakini_Ad: "-",
+      Yakini_Tel: "-",
+      Nomex_Beden: "-",
+      Ayakkabi_No: "-",
+      Pantolon_Beden: "-",
+      Ceket_Beden: "-",
+      Tisort_Beden: "-",
+      Ehliyet: "-",
+      Ilkyardim_Son_Tarih: "-",
+      Izin_Hakki: 20,
+      Izin_Kullanilan: 0,
+      Izin_Cikis: "-",
+      Izin_Donus: "-",
+      Kalan_Izin: 20,
+      Ek_Bilgiler: "-"
+    }));
+  }
+
+  // 3. Olay log personel sayaci ve kullanici kendi olay turu katilimi
+  function getIncidentTypeCountsByPerson(personName) {
+    const counts = {};
+    (db.Gunluk_Log || []).forEach(r => {
+      const staffStr = String(r.Gorevli_Personeller || "");
+      const list = staffStr.split(",").map(s => s.trim()).filter(Boolean);
+      if (list.includes(personName)) {
+        const t = r.Olay_Turu || "Diğer";
+        counts[t] = (counts[t] || 0) + 1;
+      }
+    });
+    return counts;
+  }
+
+  function renderLogStaffStats() {
+    const statsEl = document.getElementById("log-staff-stats");
+    if (!statsEl) return;
+    const checked = Array.from(document.querySelectorAll(".log-p-cb:checked")).map(cb => cb.value);
+    if (!checked.length) {
+      statsEl.innerHTML = `<span style="color:var(--muted);">Görevli personel seçildiğinde hangi olay türüne kaç kez gittiği burada listelenir.</span>`;
+      return;
+    }
+    statsEl.innerHTML = checked.map(name => {
+      const c = getIncidentTypeCountsByPerson(name);
+      const total = Object.values(c).reduce((a, b) => a + b, 0);
+      const parts = Object.entries(c).map(([k, v]) => `${escapeHtml(k)}: <b>${v}</b>`).join(", ");
+      return `<div style="margin-bottom:4px;"><strong>${escapeHtml(name)}</strong> (Toplam: <b>${total}</b>) → ${parts || "Henüz olay kaydı yok"}</div>`;
+    }).join("");
+  }
+
+  function renderUserOwnIncidentSummary() {
+    const titleEl = document.getElementById("user-incident-summary-title");
+    const badgeEl = document.getElementById("user-incident-total-badge");
+    const bodyEl = document.getElementById("user-incident-summary-body");
+    if (!currentUser || !bodyEl) return;
+    const myCounts = getIncidentTypeCountsByPerson(currentUser.Ad_Soyad);
+    const total = Object.values(myCounts).reduce((a, b) => a + b, 0);
+    titleEl.textContent = `${currentUser.Ad_Soyad} — Gidilen Olay Türleri Özeti`;
+    badgeEl.textContent = `Toplam ${total} Olay`;
+    const entries = Object.entries(myCounts);
+    if (!entries.length) {
+      bodyEl.innerHTML = `<span style="color:var(--muted); font-size:12px;">Henüz adınıza kayıtlı olay müdahalesi bulunmuyor.</span>`;
+      return;
+    }
+    bodyEl.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:8px;">` +
+      entries.map(([tur, adet]) => `<span class="badge badge-info" style="font-size:12px; padding:5px 10px;">${escapeHtml(tur)}: <b>${adet}</b></span>`).join("") +
+      `</div>`;
+  }
+
+  document.getElementById("log-personnel-list").addEventListener("change", renderLogStaffStats);
+
+  // 6. Konuma gore 2 km icindeki en yakin 5 saglam hidrant
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function renderNearestHealthyHydrants() {
+    const box = document.getElementById("nearest-hydrants-box");
+    if (!box) return;
+    const refCoords = parseLatLng(userLastCoords) || parseLatLng(document.getElementById("hyd-latlng")?.value) || [36.985030, 35.635160];
+    const healthy = (db.Hidrantlar || [])
+      .filter(h => h.Durumu === "Faal" || h.Durumu === "Aktif" || h.Durumu === "Sağlam")
+      .map(h => {
+        const c = parseLatLng(h.Konum_Lat_Lng);
+        if (!c) return null;
+        const distKm = haversineKm(refCoords[0], refCoords[1], c[0], c[1]);
+        return Object.assign({}, h, { distKm });
+      })
+      .filter(x => x && x.distKm <= 2.0)
+      .sort((a, b) => a.distKm - b.distKm)
+      .slice(0, 5);
+
+    if (!healthy.length) {
+      box.innerHTML = `<span style="color:var(--muted);">Referans konuma (${refCoords[0].toFixed(4)}, ${refCoords[1].toFixed(4)}) 2 km mesafe içinde kayıtlı sağlam hidrant bulunamadı.</span>`;
+      return;
+    }
+
+    box.innerHTML = healthy.map((h, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #e2e8f0; gap:8px;">
+        <div>
+          <strong>${idx + 1}. ${escapeHtml(h.ID)} - ${escapeHtml(h.Nokta_Adi)}</strong>
+          <span class="badge badge-success" style="margin-left:6px;">${escapeHtml(h.Durumu)}</span>
+          <div style="color:var(--muted); font-size:11px;">${escapeHtml(h.Bolge)} • ${(h.distKm * 1000).toFixed(0)} m (${h.distKm.toFixed(2)} km)</div>
+        </div>
+        <a class="go-link" href="${buildDirectionsUrl(h.Konum_Lat_Lng)}" target="_blank">Rota</a>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("btn-refresh-nearest-hyd")?.addEventListener("click", () => {
+    pullGpsInto("hyd-latlng");
+    setTimeout(renderNearestHealthyHydrants, 500);
+  });
+
+  // 5 & 7. Hidrant ve Arac Arizalarinda Duzenle butonuna basilinca sol formda doldurma
+  const origOpenEditModal = window.openEditModal;
+  window.openEditModal = function(sheetKey, recordId) {
+    if (sheetKey === "Hidrantlar" && canEditOrDelete("Hidrantlar")) {
+      const h = (db.Hidrantlar || []).find(r => r.ID === recordId);
+      if (h) {
+        switchTab("Hidrantlar");
+        document.getElementById("hyd-region").value = h.Bolge || "";
+        document.getElementById("hyd-type").value = h.Tesis_Turu || "";
+        document.getElementById("hyd-name").value = h.Nokta_Adi || "";
+        document.getElementById("hyd-status").value = h.Durumu || "";
+        document.getElementById("hyd-pressure").value = h.Basinc_Debi || "";
+        document.getElementById("hyd-latlng").value = h.Konum_Lat_Lng || "";
+        document.getElementById("hyd-address").value = h.Adres_Tarifi || "";
+        document.getElementById("hyd-date").value = h.Son_Kontrol_Tarihi || "";
+        document.getElementById("hyd-desc").value = h.Aciklama_Marka || "";
+        document.getElementById("form-hydrant").dataset.editingId = recordId;
+        showToast(`${recordId} sol formda düzenlemeye alındı.`);
+        return;
+      }
+    }
+    if (sheetKey === "Arac_Arizalari" && canEditOrDelete("Arac_Arizalari")) {
+      const f = (db.Arac_Arizalari || []).find(r => r.ID === recordId);
+      if (f) {
+        switchTab("Arac_Arizalari");
+        document.getElementById("fault-plate").value = f.Plaka || "";
+        document.getElementById("fault-status").value = f.Durum || "Devam Ediyor";
+        document.getElementById("fault-desc").value = f.Ariza_Aciklamasi || "";
+        document.getElementById("fault-repair-person").value = f.Onaran_Yetkili && f.Onaran_Yetkili !== "-" ? f.Onaran_Yetkili : "";
+        if (f.Onarim_Tarih_Saat && f.Onarim_Tarih_Saat.includes("T")) {
+          document.getElementById("fault-repair-time").value = f.Onarim_Tarih_Saat.slice(0, 16);
+        }
+        document.getElementById("form-fault").dataset.editingId = recordId;
+        showToast(`${recordId} sol formda düzenlemeye alındı.`);
+        return;
+      }
+    }
+    return origOpenEditModal(sheetKey, recordId);
+  };
+
+  // 8. Ekipmanlar: Ayni urun onerisi ve toplam adet listesi
+  function renderEquipmentAnalytics() {
+    const dl = document.getElementById("equip-name-datalist");
+    const totalsBox = document.getElementById("equip-totals-summary");
+    const sugBox = document.getElementById("equip-same-suggestion");
+    const curVal = (document.getElementById("equip-name")?.value || "").trim().toLowerCase();
+
+    const mapQty = {};
+    (db.Ekipmanlar || []).forEach(eq => {
+      const k = String(eq.Malzeme_Adi || "").trim();
+      if (!k) return;
+      mapQty[k] = (mapQty[k] || 0) + (Number(eq.Adet) || 0);
+    });
+
+    if (dl) {
+      dl.innerHTML = Object.keys(mapQty).map(name => `<option value="${escapeHtml(name)}">`).join("");
+    }
+    if (totalsBox) {
+      const entries = Object.entries(mapQty);
+      totalsBox.innerHTML = entries.length
+        ? entries.map(([name, qty]) => `<span class="badge badge-info">${escapeHtml(name)}: <b>${qty} Adet</b></span>`).join("")
+        : `<span style="color:var(--muted);">Henüz ekipman kaydı yok.</span>`;
+    }
+    if (sugBox) {
+      if (!curVal) {
+        sugBox.textContent = "";
+      } else {
+        const matchEntry = Object.entries(mapQty).find(([name]) => name.toLowerCase().includes(curVal));
+        sugBox.textContent = matchEntry
+          ? `Öneri: "${matchEntry[0]}" kayıtlarda mevcut — Toplam: ${matchEntry[1]} Adet`
+          : "";
+      }
+    }
+  }
+  document.getElementById("equip-name")?.addEventListener("input", renderEquipmentAnalytics);
+
+  // 9. Egitim: Egitimi veren personel secimi + manuel giris esitlemesi
+  function syncEduTrainerSelect() {
+    const sel = document.getElementById("edu-trainer-select");
+    const inp = document.getElementById("edu-trainer");
+    if (!sel || !inp) return;
+    sel.innerHTML = `<option value="">-- Personel Seç --</option>` +
+      (db.Personeller || []).map(p => `<option value="${escapeHtml(p.Ad_Soyad)}">${escapeHtml(p.Ad_Soyad)}</option>`).join("");
+    sel.onchange = () => {
+      if (sel.value) inp.value = sel.value;
+    };
+  }
+
+  // 10. Personel listesinde Sil butonu + en altta personel detay tablosu
+  const origRenderStaffTable = renderStaffTable;
+  renderStaffTable = function() {
+    origRenderStaffTable();
+    const tbody = document.getElementById("tbody-staff");
+    if (tbody) {
+      Array.from(tbody.querySelectorAll("tr")).forEach((tr, idx) => {
+        const p = db.Personeller[idx];
+        if (!p) return;
+        const lastTd = tr.lastElementChild;
+        if (lastTd && !lastTd.querySelector(".btn-del-staff")) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-sm btn-danger btn-del-staff";
+          delBtn.style.marginLeft = "4px";
+          delBtn.textContent = "Sil";
+          delBtn.onclick = () => {
+            if (!isAdmin()) {
+              showToast("Personel silme yetkisi yalnızca Admin içindir.");
+              return;
+            }
+            db.Personeller = db.Personeller.filter(x => x.TC_Kimlik !== p.TC_Kimlik);
+            saveDb();
+            syncToGas({ sheet: "Personeller", action: "delete", id: p.ID });
+            renderAll();
+            showToast(`${p.Ad_Soyad} silindi.`);
+          };
+          lastTd.appendChild(delBtn);
+        }
+      });
+    }
+
+    const bottomTbody = document.getElementById("tbody-staff-details-bottom");
+    if (bottomTbody) {
+      bottomTbody.innerHTML = (db.Personel_Bilgileri || []).map(b => `
+        <tr>
+          <td><strong>${escapeHtml(b.Ad_Soyad)}</strong></td>
+          <td>${escapeHtml(b.TC_Kimlik)}<br>${escapeHtml(b.Telefon)} • <b>${escapeHtml(b.Kan_Grubu)}</b></td>
+          <td>${escapeHtml(b.Yakini_Ad)}<br>${escapeHtml(b.Yakini_Tel)}</td>
+          <td>Nomex: ${escapeHtml(b.Nomex_Beden)} • Ayk: ${escapeHtml(b.Ayakkabi_No)}<br>Pnt: ${escapeHtml(b.Pantolon_Beden)} • Ckt: ${escapeHtml(b.Ceket_Beden)} • Tşrt: ${escapeHtml(b.Tisort_Beden)}</td>
+          <td>Ehliyet: ${escapeHtml(b.Ehliyet)}<br>İlk Yardım: ${escapeHtml(b.Ilkyardim_Son_Tarih)}</td>
+          <td>${escapeHtml(b.Izin_Cikis)} → ${escapeHtml(b.Izin_Donus)}<br><b>Kalan: ${escapeHtml(b.Kalan_Izin)} gün</b></td>
+          <td>${escapeHtml(b.Ek_Bilgiler)}</td>
+        </tr>
+      `).join("");
+    }
+  };
+
+  // 11. Personel Bilgileri sekmesi hesaplama, kayit ve tablo
+  function calcRemainingLeave() {
+    const hak = Math.max(0, Number(document.getElementById("pb-izin-hakki")?.value || 0));
+    const kulInp = document.getElementById("pb-izin-kullanilan");
+    let kul = Math.max(0, Number(kulInp?.value || 0));
+    if (kulInp && kulInp.value !== "" && kul > hak) {
+      kul = hak;
+      kulInp.value = hak;
+    }
+    const kalan = Math.max(0, hak - kul);
+    const out = document.getElementById("pb-izin-kalan");
+    if (out) out.value = `${kalan} Gün`;
+    return kalan;
+  }
+
+  ["pb-izin-hakki", "pb-izin-kullanilan"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", calcRemainingLeave);
+  });
+
+  function populatePersonelBilgiSelect() {
+    const sel = document.getElementById("pb-personel-select");
+    if (!sel) return;
+    sel.innerHTML = `<option value="">-- Personel Seç --</option>` +
+      (db.Personeller || []).map(p => `<option value="${escapeHtml(p.TC_Kimlik)}">${escapeHtml(p.Ad_Soyad)} (${escapeHtml(p.TC_Kimlik)})</option>`).join("");
+    sel.onchange = () => {
+      const p = (db.Personeller || []).find(x => x.TC_Kimlik === sel.value);
+      const b = (db.Personel_Bilgileri || []).find(x => x.TC_Kimlik === sel.value);
+      if (p) {
+        document.getElementById("pb-ad-soyad").value = p.Ad_Soyad || "";
+        document.getElementById("pb-tc").value = p.TC_Kimlik || "";
+      }
+      if (b) {
+        document.getElementById("pb-telefon").value = b.Telefon === "-" ? "" : (b.Telefon || "");
+        document.getElementById("pb-kan").value = b.Kan_Grubu === "-" ? "" : (b.Kan_Grubu || "");
+        document.getElementById("pb-yakini-ad").value = b.Yakini_Ad === "-" ? "" : (b.Yakini_Ad || "");
+        document.getElementById("pb-yakini-tel").value = b.Yakini_Tel === "-" ? "" : (b.Yakini_Tel || "");
+        document.getElementById("pb-nomex").value = b.Nomex_Beden === "-" ? "" : (b.Nomex_Beden || "");
+        document.getElementById("pb-ayakkabi").value = b.Ayakkabi_No === "-" ? "" : (b.Ayakkabi_No || "");
+        document.getElementById("pb-pantolon").value = b.Pantolon_Beden === "-" ? "" : (b.Pantolon_Beden || "");
+        document.getElementById("pb-ceket").value = b.Ceket_Beden === "-" ? "" : (b.Ceket_Beden || "");
+        document.getElementById("pb-tisort").value = b.Tisort_Beden === "-" ? "" : (b.Tisort_Beden || "");
+        document.getElementById("pb-ehliyet").value = b.Ehliyet === "-" ? "" : (b.Ehliyet || "");
+        document.getElementById("pb-ilkyardim-son").value = b.Ilkyardim_Son_Tarih === "-" ? "" : (b.Ilkyardim_Son_Tarih || "");
+        document.getElementById("pb-izin-hakki").value = b.Izin_Hakki ?? 20;
+        document.getElementById("pb-izin-kullanilan").value = b.Izin_Kullanilan ?? 0;
+        document.getElementById("pb-izin-cikis").value = b.Izin_Cikis === "-" ? "" : (b.Izin_Cikis || "");
+        document.getElementById("pb-izin-donus").value = b.Izin_Donus === "-" ? "" : (b.Izin_Donus || "");
+        document.getElementById("pb-ek-bilgi").value = b.Ek_Bilgiler === "-" ? "" : (b.Ek_Bilgiler || "");
+      }
+      calcRemainingLeave();
+    };
+  }
+
+  document.getElementById("form-personel-bilgi")?.addEventListener("submit", function(e) {
+    e.preventDefault();
+    const kalan = calcRemainingLeave();
+    const tc = document.getElementById("pb-tc").value.trim();
+    const adSoyad = document.getElementById("pb-ad-soyad").value.trim();
+    const rec = {
+      ID: "PB-" + (tc ? tc.slice(-4) : String(Date.now()).slice(-4)),
+      Ad_Soyad: adSoyad,
+      TC_Kimlik: tc,
+      Telefon: document.getElementById("pb-telefon").value.trim() || "-",
+      Kan_Grubu: document.getElementById("pb-kan").value || "-",
+      Yakini_Ad: document.getElementById("pb-yakini-ad").value.trim() || "-",
+      Yakini_Tel: document.getElementById("pb-yakini-tel").value.trim() || "-",
+      Nomex_Beden: document.getElementById("pb-nomex").value.trim() || "-",
+      Ayakkabi_No: document.getElementById("pb-ayakkabi").value.trim() || "-",
+      Pantolon_Beden: document.getElementById("pb-pantolon").value.trim() || "-",
+      Ceket_Beden: document.getElementById("pb-ceket").value.trim() || "-",
+      Tisort_Beden: document.getElementById("pb-tisort").value.trim() || "-",
+      Ehliyet: document.getElementById("pb-ehliyet").value.trim() || "-",
+      Ilkyardim_Son_Tarih: document.getElementById("pb-ilkyardim-son").value || "-",
+      Izin_Hakki: Number(document.getElementById("pb-izin-hakki").value || 0),
+      Izin_Kullanilan: Number(document.getElementById("pb-izin-kullanilan").value || 0),
+      Izin_Cikis: document.getElementById("pb-izin-cikis").value || "-",
+      Izin_Donus: document.getElementById("pb-izin-donus").value || "-",
+      Kalan_Izin: kalan,
+      Ek_Bilgiler: document.getElementById("pb-ek-bilgi").value.trim() || "-"
+    };
+    const idx = db.Personel_Bilgileri.findIndex(x => x.TC_Kimlik === tc || x.Ad_Soyad === adSoyad);
+    if (idx >= 0) db.Personel_Bilgileri[idx] = rec;
+    else db.Personel_Bilgileri.unshift(rec);
+    saveDb();
+    syncToGas({ sheet: "Personel_Bilgileri", action: "upsert", row: rec });
+    renderAll();
+    showToast(`${adSoyad} özlük ve izin bilgileri kaydedildi.`);
+  });
+
+  function renderPersonelBilgileriTable() {
+    const tbody = document.getElementById("tbody-pb");
+    if (!tbody) return;
+    const q = (document.getElementById("search-pb")?.value || "").toLowerCase();
+    const rows = (db.Personel_Bilgileri || []).filter(r =>
+      !q || `${r.Ad_Soyad} ${r.TC_Kimlik} ${r.Kan_Grubu} ${r.Ehliyet} ${r.Ek_Bilgiler}`.toLowerCase().includes(q)
+    );
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.Ad_Soyad)}</strong><br><span style="color:var(--muted)">${escapeHtml(r.TC_Kimlik)}</span></td>
+        <td>${escapeHtml(r.Telefon)}<br><span class="badge badge-info">${escapeHtml(r.Kan_Grubu)}</span></td>
+        <td>${escapeHtml(r.Yakini_Ad)}<br>${escapeHtml(r.Yakini_Tel)}</td>
+        <td>Nomex: ${escapeHtml(r.Nomex_Beden)} • Ayk: ${escapeHtml(r.Ayakkabi_No)}<br>Pnt: ${escapeHtml(r.Pantolon_Beden)} • Ckt: ${escapeHtml(r.Ceket_Beden)} • Tşrt: ${escapeHtml(r.Tisort_Beden)}</td>
+        <td>Ehliyet: ${escapeHtml(r.Ehliyet)}<br>İlk Yardım: ${escapeHtml(r.Ilkyardim_Son_Tarih)}</td>
+        <td>${escapeHtml(r.Izin_Cikis)} → ${escapeHtml(r.Izin_Donus)}</td>
+        <td><span class="badge badge-success">${escapeHtml(r.Kalan_Izin)} Gün</span></td>
+        <td>${escapeHtml(r.Ek_Bilgiler)}</td>
+        <td class="action-btns">
+          <button type="button" class="btn btn-sm btn-warning" onclick="fillPersonelBilgiForm('${escapeHtml(r.ID)}')">Düzenle</button>
+          <button type="button" class="btn btn-sm btn-danger" onclick="requestOrDelete('Personel_Bilgileri','${escapeHtml(r.ID)}','${escapeHtml(r.Ad_Soyad)}')">Sil</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Kayıt bulunamadı.</td></tr>`;
+  }
+  document.getElementById("search-pb")?.addEventListener("input", renderPersonelBilgileriTable);
+
+  // 4. Admin Panelinde tum sekmelerdeki alan iceriklerine mudahale
+  function renderAdminContentManager() {
+    if (!isAdmin()) return;
+    const tabSel = document.getElementById("admin-content-tab");
+    const tbody = document.getElementById("tbody-admin-content");
+    if (!tabSel || !tbody) return;
+    const sheets = ["Gunluk_Log", "Firmalar", "Hidrantlar", "YSC_Cihazlari", "Arac_Arizalari", "Ekipmanlar", "Duyurular", "Egitim", "Sunumlar", "Personel_Bilgileri"];
+    if (!tabSel.options.length) {
+      tabSel.innerHTML = sheets.map(s => `<option value="${s}">${s}</option>`).join("");
+      tabSel.onchange = renderAdminContentManager;
+      document.getElementById("admin-content-search")?.addEventListener("input", renderAdminContentManager);
+    }
+    const chosenSheet = tabSel.value || "Gunluk_Log";
+    const q = (document.getElementById("admin-content-search")?.value || "").toLowerCase();
+    const list = (db[chosenSheet] || []).filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+    tbody.innerHTML = list.slice(0, 50).map(r => {
+      const rid = r.ID || "";
+      const summary = Object.entries(r).filter(([k]) => k !== "Fotograflar").slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(" | ");
+      return `
+        <tr>
+          <td><strong>${escapeHtml(rid)}</strong></td>
+          <td>${escapeHtml(summary)}</td>
+          <td class="action-btns">
+            <button type="button" class="btn btn-sm btn-warning" onclick="openEditModal('${chosenSheet}','${escapeHtml(rid)}')">Düzenle</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="requestOrDelete('${chosenSheet}','${escapeHtml(rid)}','${escapeHtml(rid)}')">Sil</button>
+          </td>
+        </tr>
+      `;
+    }).join("") || `<tr><td colspan="3" style="text-align:center; color:var(--muted);">Kayıt yok.</td></tr>`;
+  }
+
+  const origRenderAll = renderAll;
+  renderAll = function() {
+    origRenderAll();
+    renderLogStaffStats();
+    renderUserOwnIncidentSummary();
+    renderNearestHealthyHydrants();
+    renderEquipmentAnalytics();
+    syncEduTrainerSelect();
+    populatePersonelBilgiSelect();
+    renderPersonelBilgileriTable();
+    renderAdminContentManager();
+    calcRemainingLeave();
+  };
+
+  // --- EK GÜNCELLEMELER (1-9 MADDELER) ---
+  function refreshPlateDeleteSelect() {
+    const sel = document.getElementById("delete-plate-select");
+    if (!sel) return;
+    const plates = (db.Tanimlar && Array.isArray(db.Tanimlar.Plaka)) ? db.Tanimlar.Plaka : [];
+    sel.innerHTML = plates.length
+      ? plates.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("")
+      : `<option value="">Kayıtlı plaka yok</option>`;
+  }
+
+  document.getElementById("btn-delete-plate")?.addEventListener("click", function() {
+    if (!isAdmin()) { showToast("Sadece Admin plaka silebilir."); return; }
+    const sel = document.getElementById("delete-plate-select");
+    const plate = sel ? sel.value : "";
+    if (!plate) { showToast("Silinecek plakayı seçin."); return; }
+    db.Tanimlar.Plaka = (db.Tanimlar.Plaka || []).filter(p => p !== plate);
+    saveDb();
+    syncToGas({ sheet: "Tanimlar", action: "deletePlate", plate });
+    populateSelects();
+    refreshPlateDeleteSelect();
+    showToast(`"${plate}" plakası silindi.`);
+  });
+
+  // Ekipmanlar formunu düzenleme için sol forma doldurma
+  let editingEquipId = null;
+  window.fillEquipFormForEdit = function(eqId) {
+    const eq = (db.Ekipmanlar || []).find(x => x.ID === eqId);
+    if (!eq) return;
+    editingEquipId = eq.ID;
+    const plateSel = document.getElementById("equip-plate");
+    if (eq.Arac_Plakasi && !Array.from(plateSel.options).some(o => o.value === eq.Arac_Plakasi)) {
+      const op = document.createElement("option");
+      op.value = eq.Arac_Plakasi;
+      op.textContent = eq.Arac_Plakasi;
+      plateSel.appendChild(op);
+    }
+    document.getElementById("equip-name").value = eq.Malzeme_Adi || "";
+    plateSel.value = eq.Arac_Plakasi || "";
+    document.getElementById("equip-qty").value = eq.Adet || 1;
+    document.getElementById("equip-loc").value = eq.Yeri || "";
+    const btn = document.querySelector("#form-equip button[type=\"submit\"]");
+    if (btn) btn.textContent = "Değişiklikleri Kaydet";
+    document.getElementById("equip-name").focus();
+    showToast(`${eq.ID} formu dolduruldu.`);
+  };
+
+  const origRenderEquipTable = typeof renderEquipTable === "function" ? renderEquipTable : null;
+  if (origRenderEquipTable) {
+    renderEquipTable = function() {
+      const tbody = document.getElementById("tbody-equip");
+      if (!tbody) return;
+      tbody.innerHTML = (db.Ekipmanlar || []).map(eq => `
+        <tr>
+          <td><strong>${escapeHtml(eq.ID)}</strong></td>
+          <td><strong>${escapeHtml(eq.Malzeme_Adi)}</strong></td>
+          <td>${escapeHtml(eq.Arac_Plakasi)} (${escapeHtml(eq.Yeri)})</td>
+          <td><strong>${escapeHtml(eq.Adet)}</strong></td>
+          <td>${escapeHtml(eq.Ekleyen_Personel)}<br><span style="color:var(--muted)">${escapeHtml(eq.Kayit_Tarihi)}</span></td>
+          <td class="action-btns">
+            <button type="button" class="btn btn-sm btn-warning" onclick="fillEquipFormForEdit('${escapeHtml(eq.ID)}')">Düzenle</button>
+            ${actionButtonsHtml("Ekipmanlar", eq.ID, eq.Malzeme_Adi)}
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="text-align:center; color:var(--muted);">Ekipman kaydı yok.</td></tr>`;
+    };
+  }
+
+  document.getElementById("form-equip")?.addEventListener("submit", function(e) {
+    if (!editingEquipId) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const idx = (db.Ekipmanlar || []).findIndex(x => x.ID === editingEquipId);
+    if (idx !== -1) {
+      db.Ekipmanlar[idx] = {
+        ...db.Ekipmanlar[idx],
+        Malzeme_Adi: document.getElementById("equip-name").value.trim(),
+        Arac_Plakasi: document.getElementById("equip-plate").value,
+        Adet: Number(document.getElementById("equip-qty").value) || 1,
+        Yeri: document.getElementById("equip-loc").value.trim(),
+        Degistirilme_Tarihi: formatNowTr()
+      };
+      saveDb();
+      syncToGas({ sheet: "Ekipmanlar", action: "upsert", row: db.Ekipmanlar[idx] });
+      showToast(`${editingEquipId} güncellendi.`);
+    }
+    editingEquipId = null;
+    this.reset();
+    const btn = document.querySelector("#form-equip button[type=\"submit\"]");
+    if (btn) btn.textContent = "Ekipmanı Kaydet";
+    renderAll();
+  }, true);
+
+  // Personel Bilgileri sol formu doldurma
+  let editingPbId = null;
+  window.fillPersonelBilgiForm = function(pbId) {
+    const rec = (db.Personel_Bilgileri || []).find(r => r.ID === pbId);
+    if (!rec) return;
+    editingPbId = rec.ID;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+    setVal("pb-ad-soyad", rec.Ad_Soyad);
+    setVal("pb-tc", rec.TC_Kimlik);
+    setVal("pb-telefon", rec.Telefon);
+    setVal("pb-kan", rec.Kan_Grubu);
+    setVal("pb-yakini-ad", rec.Yakini_Ad);
+    setVal("pb-yakini-tel", rec.Yakini_Tel);
+    setVal("pb-nomex", rec.Nomex_Beden);
+    setVal("pb-ayakkabi", rec.Ayakkabi_No);
+    setVal("pb-pantolon", rec.Pantolon_Beden);
+    setVal("pb-ceket", rec.Ceket_Beden);
+    setVal("pb-tisort", rec.Tisort_Beden);
+    setVal("pb-ehliyet", rec.Ehliyet);
+    setVal("pb-ilkyardim", rec.Ilkyardim_Son_Tarih);
+    setVal("pb-izin-cikis", rec.Izin_Cikis);
+    setVal("pb-izin-donus", rec.Izin_Donus);
+    setVal("pb-kalan-izin", rec.Kalan_Izin);
+    setVal("pb-ek-bilgi", rec.Ek_Bilgiler);
+    document.getElementById("pb-ad-soyad")?.focus();
+    showToast(`${rec.Ad_Soyad} özlük formu dolduruldu.`);
+  };
+
+  // Sunum formunda Yayınlanma Tarihi kaydı
+  document.getElementById("form-pres")?.addEventListener("submit", function(e) {
+    const pubDate = document.getElementById("pres-pub-date")?.value;
+    if (pubDate) {
+      setTimeout(() => {
+        if (Array.isArray(db.Sunumlar) && db.Sunumlar.length) {
+          db.Sunumlar[0].Yayinlanma_Tarihi = pubDate;
+          db.Sunumlar[0].Tarih = pubDate;
+          saveDb();
+          if (typeof renderPresTable === "function") renderPresTable();
+        }
+      }, 10);
+    }
+  });
+
+  // Admin içerik müdahale tablosunu devre dışı bırak
+  if (typeof renderAdminContentManager === "function") {
+    renderAdminContentManager = function() {};
+  }
+
+  const _origRenderAll2 = renderAll;
+  renderAll = function() {
+    _origRenderAll2();
+    refreshPlateDeleteSelect();
+  };
+  refreshPlateDeleteSelect();
+
+
+  const TANIM_LABELS = {
+    Olay_Turu: "Olay Türleri (Olay Log)",
+    Birim: "Birim / Bölgeler (Hidrant & YSC)",
+    Plaka: "Araç Plakaları (Araç Arıza & Ekipman)",
+    YSC_Tur: "YSC Cihaz Türleri",
+    YSC_KG: "YSC Kapasite (KG)",
+    YSC_Durum: "YSC Durumları",
+    Hidrant_Tesis_Turu: "Hidrant Tesis Türleri",
+    Hidrant_Durum: "Hidrant Durumları",
+    Egitim_Durum: "Eğitim Durumları"
+  };
+
+  function ensureAllTanimCategories() {
+    if (!db.Tanimlar || typeof db.Tanimlar !== "object") db.Tanimlar = {};
+    Object.keys(TANIM_LABELS).forEach(k => {
+      if (!Array.isArray(db.Tanimlar[k])) db.Tanimlar[k] = [];
+    });
+  }
+
+  function refreshAllTanimAdminControls() {
+    ensureAllTanimCategories();
+    const catSel = document.getElementById("admin-tanim-category-select");
+    const delSel = document.getElementById("admin-tanim-delete-select");
+    if (!catSel || !delSel) return;
+
+    const prevCat = catSel.value && TANIM_LABELS[catSel.value] ? catSel.value : Object.keys(TANIM_LABELS)[0];
+    catSel.innerHTML = Object.entries(TANIM_LABELS)
+      .map(([k, label]) => `<option value="${escapeHtml(k)}" ${k === prevCat ? "selected" : ""}>${escapeHtml(label)}</option>`)
+      .join("");
+
+    const items = db.Tanimlar[catSel.value] || [];
+    delSel.innerHTML = items.length
+      ? items.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("")
+      : `<option value="">Kayıtlı içerik yok</option>`;
+  }
+
+  document.getElementById("admin-tanim-category-select")?.addEventListener("change", refreshAllTanimAdminControls);
+
+  document.getElementById("btn-admin-tanim-add")?.addEventListener("click", function() {
+    if (!isAdmin()) { showToast("Sadece Admin içerik ekleyebilir."); return; }
+    ensureAllTanimCategories();
+    const catSel = document.getElementById("admin-tanim-category-select");
+    const inp = document.getElementById("admin-tanim-add-input");
+    const cat = catSel ? catSel.value : "";
+    const val = inp ? inp.value.trim() : "";
+    if (!cat || !val) { showToast("Lütfen kategori seçin ve eklenecek değeri girin."); return; }
+    if (!db.Tanimlar[cat].includes(val)) {
+      db.Tanimlar[cat].push(val);
+      saveDb();
+      syncToGas({ sheet: "Tanimlar", action: "upsert", row: { Kategori: cat, Deger: val } });
+      populateSelects();
+      refreshAllTanimAdminControls();
+      inp.value = "";
+      showToast(`"${val}" (${TANIM_LABELS[cat] || cat}) listesine eklendi.`);
+    } else {
+      showToast(`"${val}" zaten listede kayıtlı.`);
+    }
+  });
+
+  document.getElementById("btn-admin-tanim-delete")?.addEventListener("click", function() {
+    if (!isAdmin()) { showToast("Sadece Admin içerik silebilir."); return; }
+    ensureAllTanimCategories();
+    const catSel = document.getElementById("admin-tanim-category-select");
+    const delSel = document.getElementById("admin-tanim-delete-select");
+    const cat = catSel ? catSel.value : "";
+    const val = delSel ? delSel.value : "";
+    if (!cat || !val) { showToast("Silinecek içeriği seçin."); return; }
+    db.Tanimlar[cat] = db.Tanimlar[cat].filter(v => v !== val);
+    saveDb();
+    syncToGas({ sheet: "Tanimlar", action: "deleteTanim", kategori: cat, deger: val });
+    populateSelects();
+    refreshAllTanimAdminControls();
+    showToast(`"${val}" (${TANIM_LABELS[cat] || cat}) listesinden silindi.`);
+  });
+
+  const _origRenderAllTanim = renderAll;
+  renderAll = function() {
+    _origRenderAllTanim();
+    refreshAllTanimAdminControls();
+  };
+  refreshAllTanimAdminControls();
+
+
+  window.goToHydrantOnMap = function(hydId) {
+    const h = (db.Hidrantlar || []).find(item => item.ID === hydId);
+    if (!h) return;
+    switchTab("Hidrantlar");
+    setTimeout(() => {
+      initHydrantMap();
+      renderHydrantMapMarkers();
+      const coords = parseLatLng(h.Konum_Lat_Lng);
+      if (coords && hydrantMap) {
+        hydrantMap.setView(coords, 17);
+        if (hydrantMarkersLayer) {
+          hydrantMarkersLayer.eachLayer(layer => {
+            const ll = layer.getLatLng ? layer.getLatLng() : null;
+            if (ll && Math.abs(ll.lat - coords[0]) < 1e-5 && Math.abs(ll.lng - coords[1]) < 1e-5 && layer.openPopup) {
+              layer.openPopup();
+            }
+          });
+        }
+      }
+      renderNearestHealthyHydrants();
+    }, 100);
+  };
+
+
+  // 1, 2, 4) Firmalar, YSC Cihazları ve Personel Bilgileri sol formdan düzenleme
+  let editingFirmId = null;
+  let editingYscId = null;
+
+  function resetFirmEditState() {
+    editingFirmId = null;
+    const btn = document.getElementById("btn-submit-firm");
+    if (btn) {
+      btn.textContent = (currentUser && currentUser.Rol === "Personel")
+        ? "Firma Ekle (Admin Onayına Gönder)"
+        : "Firmayı Kaydet";
+    }
+  }
+
+  function resetYscEditState() {
+    editingYscId = null;
+    const btn = document.querySelector('#form-ysc button[type="submit"]');
+    if (btn) btn.textContent = "YSC Cihazını Kaydet";
+  }
+
+  function resetPbEditState() {
+    editingPbId = null;
+    const btn = document.querySelector('#form-personel-bilgi button[type="submit"]');
+    if (btn) btn.textContent = "Personel Bilgilerini Kaydet";
+  }
+
+  window.fillFirmFormForEdit = function(firmId) {
+    const f = (db.Firmalar || []).find(r => r.ID === firmId);
+    if (!f) return;
+    editingFirmId = f.ID;
+    switchTab("Firmalar");
+    document.getElementById("firm-name").value = f.Isletme_Adi || "";
+    document.getElementById("firm-address").value = f.Adres || "";
+    document.getElementById("firm-phone").value = f.Telefon === "-" ? "" : (f.Telefon || "");
+    document.getElementById("firm-mail").value = f.Mail === "-" ? "" : (f.Mail || "");
+    document.getElementById("firm-latlng").value = f.Konum_Lat_Lng === "-" ? "" : (f.Konum_Lat_Lng || "");
+    (db.CustomFields?.Firmalar || []).forEach(cf => {
+      const el = document.querySelector(`.cf-input-Firmalar[data-cf-id="${cf.id}"]`);
+      if (el) el.value = f[cf.label] ?? "";
+    });
+    const btn = document.getElementById("btn-submit-firm");
+    if (btn) btn.textContent = "Değişiklikleri Kaydet";
+    document.getElementById("firm-name")?.focus();
+    showToast(`${f.Isletme_Adi} sol formda düzenlemeye alındı.`);
+  };
+
+  window.fillYscFormForEdit = function(yscId) {
+    const y = (db.YSC_Cihazlari || []).find(r => r.ID === yscId);
+    if (!y) return;
+    editingYscId = y.ID;
+    switchTab("YSC_Cihazlari");
+    const ensureOpt = (selId, val) => {
+      const sel = document.getElementById(selId);
+      if (!sel || !val) return;
+      if (!Array.from(sel.options).some(o => o.value === val)) {
+        const op = document.createElement("option");
+        op.value = val;
+        op.textContent = val;
+        sel.appendChild(op);
+      }
+      sel.value = val;
+    };
+    ensureOpt("ysc-unit", y.Birim);
+    ensureOpt("ysc-type", y.Tur);
+    ensureOpt("ysc-kg", y.KG);
+    ensureOpt("ysc-status", y.Durum);
+    document.getElementById("ysc-address").value = y.YSC_Adresi || "";
+    document.getElementById("ysc-date").value = (y.Tarih && y.Tarih !== "-") ? y.Tarih : "";
+    document.getElementById("ysc-latlng").value = (y.Konum_Lat_Lng && y.Konum_Lat_Lng !== "-") ? y.Konum_Lat_Lng : "";
+    document.getElementById("ysc-desc").value = (y.Aciklama && y.Aciklama !== "-") ? y.Aciklama : "";
+    (db.CustomFields?.YSC_Cihazlari || []).forEach(cf => {
+      const el = document.querySelector(`.cf-input-YSC_Cihazlari[data-cf-id="${cf.id}"]`);
+      if (el) el.value = y[cf.label] ?? "";
+    });
+    const btn = document.querySelector('#form-ysc button[type="submit"]');
+    if (btn) btn.textContent = "Değişiklikleri Kaydet";
+    document.getElementById("ysc-address")?.focus();
+    showToast(`${y.ID} sol formda düzenlemeye alındı.`);
+  };
+
+  const _prevOpenEditModal = window.openEditModal;
+  window.openEditModal = function(sheetKey, recordId) {
+    if (sheetKey === "Firmalar") {
+      if (!canEditOrDelete("Firmalar")) {
+        showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
+        return;
+      }
+      window.fillFirmFormForEdit(recordId);
+      return;
+    }
+    if (sheetKey === "YSC_Cihazlari") {
+      if (!canEditOrDelete("YSC_Cihazlari")) {
+        showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
+        return;
+      }
+      window.fillYscFormForEdit(recordId);
+      return;
+    }
+    if (sheetKey === "Personel_Bilgileri") {
+      if (!canEditOrDelete("Personel_Bilgileri")) {
+        showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
+        return;
+      }
+      window.fillPersonelBilgiForm(recordId);
+      return;
+    }
+    return _prevOpenEditModal(sheetKey, recordId);
+  };
+
+  document.getElementById("form-firm")?.addEventListener("submit", function(e) {
+    if (!editingFirmId) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const idx = (db.Firmalar || []).findIndex(r => r.ID === editingFirmId);
+    if (idx >= 0) {
+      const isletmeAdi = document.getElementById("firm-name").value.trim();
+      db.Firmalar[idx] = Object.assign({}, db.Firmalar[idx], {
+        Isletme_Adi: isletmeAdi,
+        Adres: document.getElementById("firm-address").value.trim(),
+        Telefon: document.getElementById("firm-phone").value.trim() || "-",
+        Mail: document.getElementById("firm-mail").value.trim() || "-",
+        Konum_Lat_Lng: document.getElementById("firm-latlng").value.trim() || "-"
+      }, collectCustomFieldValues("Firmalar"));
+      saveDb();
+      syncToGas({ sheet: "Firmalar", action: "upsert", row: db.Firmalar[idx] });
+      showToast(`${isletmeAdi} güncellendi.`);
+    }
+    resetFirmEditState();
+    this.reset();
+    populateSelects();
+    renderAll();
+  }, true);
+
+  document.getElementById("form-ysc")?.addEventListener("submit", function(e) {
+    if (!editingYscId) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const idx = (db.YSC_Cihazlari || []).findIndex(r => r.ID === editingYscId);
+    if (idx >= 0) {
+      db.YSC_Cihazlari[idx] = Object.assign({}, db.YSC_Cihazlari[idx], {
+        Birim: document.getElementById("ysc-unit").value,
+        YSC_Adresi: document.getElementById("ysc-address").value.trim(),
+        Tur: document.getElementById("ysc-type").value,
+        KG: document.getElementById("ysc-kg").value,
+        Durum: document.getElementById("ysc-status").value,
+        Aciklama: document.getElementById("ysc-desc").value.trim() || "-",
+        Tarih: document.getElementById("ysc-date").value || "-",
+        Konum_Lat_Lng: document.getElementById("ysc-latlng").value.trim() || "-"
+      }, collectCustomFieldValues("YSC_Cihazlari"));
+      saveDb();
+      syncToGas({ sheet: "YSC_Cihazlari", action: "upsert", row: db.YSC_Cihazlari[idx] });
+      showToast(`${editingYscId} güncellendi.`);
+    }
+    resetYscEditState();
+    this.reset();
+    setDefaultDates();
+    renderAll();
+  }, true);
+
+  const _origFillPb = window.fillPersonelBilgiForm;
+  window.fillPersonelBilgiForm = function(pbId) {
+    if (!canEditOrDelete("Personel_Bilgileri")) {
+      showToast("Bu sekmede düzenleme yetkiniz bulunmuyor.");
+      return;
+    }
+    const rec = (db.Personel_Bilgileri || []).find(r => r.ID === pbId);
+    if (!rec) return;
+    switchTab("Personel_Bilgileri");
+    _origFillPb(pbId);
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v === "-" ? "" : (v ?? "")); };
+    const sel = document.getElementById("pb-personel-select");
+    if (sel && rec.TC_Kimlik) sel.value = rec.TC_Kimlik;
+    setVal("pb-ad-soyad", rec.Ad_Soyad);
+    setVal("pb-tc", rec.TC_Kimlik);
+    setVal("pb-telefon", rec.Telefon);
+    setVal("pb-kan", rec.Kan_Grubu);
+    setVal("pb-yakini-ad", rec.Yakini_Ad);
+    setVal("pb-yakini-tel", rec.Yakini_Tel);
+    setVal("pb-nomex", rec.Nomex_Beden);
+    setVal("pb-ayakkabi", rec.Ayakkabi_No);
+    setVal("pb-pantolon", rec.Pantolon_Beden);
+    setVal("pb-ceket", rec.Ceket_Beden);
+    setVal("pb-tisort", rec.Tisort_Beden);
+    setVal("pb-ehliyet", rec.Ehliyet);
+    setVal("pb-ilkyardim-son", rec.Ilkyardim_Son_Tarih);
+    const hakEl = document.getElementById("pb-izin-hakki");
+    const kulEl = document.getElementById("pb-izin-kullanilan");
+    if (hakEl) hakEl.value = rec.Izin_Hakki ?? 20;
+    if (kulEl) kulEl.value = rec.Izin_Kullanilan ?? 0;
+    setVal("pb-izin-cikis", rec.Izin_Cikis);
+    setVal("pb-izin-donus", rec.Izin_Donus);
+    setVal("pb-ek-bilgi", rec.Ek_Bilgiler);
+    calcRemainingLeave();
+    const btn = document.querySelector('#form-personel-bilgi button[type="submit"]');
+    if (btn) btn.textContent = "Değişiklikleri Kaydet";
+  };
+
+  document.getElementById("form-personel-bilgi")?.addEventListener("submit", function() {
+    if (editingPbId) {
+      setTimeout(() => resetPbEditState(), 20);
+    }
+  });
+
 })();
 </script>
 </body>
 </html>
-Analiz ediliyor
