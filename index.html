@@ -3,2085 +3,655 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MRTORTC İtfaiye Yönetim Paneli</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <title>AOSB İtfaiye Portalı — C Ekibi</title>
   <style>
-    body { font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8fafc; }
-    .nav-btn { display: flex; align-items: center; gap: 10px; border-left: 3px solid transparent; }
-    .nav-btn.active { background: linear-gradient(90deg, rgba(220,38,38,0.22) 0%, rgba(15,23,42,0) 100%); color: #fff; font-weight: 600; border-left-color: #ef4444; }
-    .badge-yesil { background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-    .badge-turuncu { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-    .badge-kirmizi { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-    .map-box { height: 260px; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; z-index: 1; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --success: #22c55e;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    h1, h2, h3 { margin-top: 0; }
+
+    .login-box {
+      max-width: 440px;
+      margin: 48px auto;
+    }
+
+    .form-group { margin-bottom: 14px; }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      border: none;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    button:hover { background: var(--accent-hover); }
+
+    button.secondary {
+      background: #334155;
+      width: auto;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    button.secondary:hover { background: #475569; }
+
+    button.danger {
+      background: #991b1b;
+      width: auto;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    button.danger:hover { background: #b91c1c; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .user-badge {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      width: auto;
+      padding: 8px 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--panel-2);
+      color: #e2e8f0;
+      position: sticky;
+      top: 0;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 14px;
+      min-height: 20px;
+    }
+
+    .error { color: #f87171; }
+    .ok { color: #4ade80; }
+    .hidden { display: none; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
   </style>
 </head>
-<body class="text-slate-800 antialiased">
+<body>
+  <!-- GİRİŞ EKRANI -->
+  <div id="loginView" class="container">
+    <div class="card login-box">
+      <h2>AOSB İtfaiye Portalı Giriş</h2>
+      <p style="color: var(--muted); font-size: 14px;">
+        Personeller yalnızca Admin tarafından <strong>Personeller</strong> tablosuna eklenmiş T.C. Kimlik ile giriş yapabilir.
+      </p>
 
-<script>
-  // MRTORTC_Itfaiye_Portal_DB Apps Script Web Uygulaması URL'sini buraya yapıştırın
-  const API_URL = "https://script.google.com/macros/s/AKfycbz_kMHGDGKR6_kCXCuD8E1HBwSkGW2gyQWBs1eW9YTP8sV6iknC185GONGvwvF1ytH7wQ/exec";
-  const ADMIN_WA = "905323943946";
-  const ADMIN_MAIL = "personelegitmeni@gmail.com";
-</script>
-
-<!-- GİRİŞ EKRANI -->
-<div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-red-950">
-  <div class="bg-white/95 backdrop-blur rounded-2xl shadow-2xl max-w-md w-full p-7 md:p-8 border border-slate-200">
-    <div class="text-center mb-6">
-      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-600 text-white text-3xl font-bold mb-3 shadow-lg shadow-red-600/30">🚒</div>
-      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">MRTORTC YÖNETİM PANELİ</h1>
-      <p class="text-xs text-slate-500 mt-1">AOSB İtfaiye Vardiya & Saha Denetim Sistemi</p>
-    </div>
-
-    <div class="flex rounded-xl bg-slate-100 p-1 mb-5 border border-slate-200">
-      <button type="button" id="tabPersonelBtn" onclick="switchLoginMode('personel')" class="w-1/2 py-2 text-xs font-bold rounded-lg bg-red-600 text-white shadow-sm transition">Personel Girişi (T.C.)</button>
-      <button type="button" id="tabAdminBtn" onclick="switchLoginMode('admin')" class="w-1/2 py-2 text-xs font-bold rounded-lg text-slate-600 transition">Admin Panel Girişi</button>
-    </div>
-
-    <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
-      <div>
-        <label id="loginUserLabel" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">11 Haneli T.C. Kimlik Numarası</label>
-        <input type="text" id="loginUser" maxlength="11" required placeholder="Örn: 10000000001" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none" />
-      </div>
-      <div id="adminPassGroup" class="hidden">
-        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Admin Şifresi</label>
-        <input type="password" id="loginPass" placeholder="••••••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none" />
-      </div>
-      <div id="loginError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl font-medium"></div>
-      <button type="submit" id="loginBtn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-red-600/20">Panele Giriş Yap</button>
-    </form>
-  </div>
-</div>
-
-<!-- ADMIN DASHBOARD PORTAL -->
-<div id="portalApp" class="hidden min-h-screen flex flex-col md:flex-row">
-  <!-- SOL SIDEBAR -->
-  <aside id="sidebar" class="hidden md:flex flex-col w-68 md:w-64 bg-slate-950 text-slate-300 shrink-0 min-h-screen justify-between z-30 border-r border-slate-800">
-    <div>
-      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center font-extrabold text-lg shadow">🚒</div>
-          <div>
-            <div class="text-white font-extrabold text-sm tracking-tight leading-none">MRTORTC PANEL</div>
-            <div class="text-[10px] text-slate-400 mt-1">İtfaiye Operasyon v2.0</div>
-          </div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginMode">Giriş Tipi</label>
+          <select id="loginMode">
+            <option value="personel">Personel Girişi (T.C. Kimlik)</option>
+            <option value="admin">Admin Girişi (T.C. / Ad Soyad + Şifre)</option>
+          </select>
         </div>
-        <button onclick="toggleMobileMenu()" class="md:hidden text-slate-400 hover:text-white text-lg">✕</button>
-      </div>
 
-      <div class="px-4 py-3 bg-slate-900/70 border-b border-slate-800/80">
-        <div id="activeUserInfo" class="text-xs font-bold text-white truncate"></div>
-        <div id="activeUserPerms" class="flex flex-wrap gap-1 mt-1.5"></div>
-      </div>
-
-      <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Modüller & Sekmeler</div>
-      <nav id="sideNavList" class="px-2 space-y-0.5 text-xs overflow-y-auto max-h-[calc(100vh-230px)]"></nav>
-    </div>
-
-    <div class="p-3 border-t border-slate-800 space-y-1.5 bg-slate-950">
-      <button onclick="refreshAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-400 transition">🔄 Verileri Eşitle</button>
-      <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-950/80 hover:bg-red-800 text-xs font-semibold text-red-200 transition">🚪 Güvenli Çıkış</button>
-    </div>
-  </aside>
-
-  <!-- SAĞ ANA İÇERİK ALANI -->
-  <div class="flex-1 flex flex-col min-w-0">
-    <!-- ÜST PANEL BAR (TOPBAR) -->
-    <header class="bg-white border-b border-slate-200 px-4 md:px-6 py-3 flex items-center justify-between sticky top-0 z-20 shadow-sm">
-      <div class="flex items-center gap-3">
-        <button onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-lg bg-slate-900 text-white text-sm">☰</button>
-        <div>
-          <h1 id="topbarModuleTitle" class="text-sm md:text-base font-extrabold text-slate-900">Yönetim Paneli</h1>
-          <p class="text-[11px] text-slate-500 hidden sm:block">Google Sheets Canlı Senkronize Saha & Vardiya Sistemi</p>
+        <div class="form-group">
+          <label id="identifierLabel" for="loginIdentifier">T.C. Kimlik Numarası</label>
+          <input
+            type="text"
+            id="loginIdentifier"
+            placeholder="11 haneli T.C. Kimlik numaranızı girin"
+            required
+          />
         </div>
-      </div>
-      <div class="flex items-center gap-2 md:gap-3">
-        <span id="liveClockBadge" class="hidden sm:inline-block text-[11px] font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200"></span>
-        <button onclick="refreshAllData()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition">🔄 Yenile</button>
-      </div>
-    </header>
 
-    <main class="flex-1 p-4 md:p-6 overflow-x-hidden max-w-7xl w-full mx-auto">
-      <div id="loadingBanner" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm">
-        <span class="animate-spin">⏳</span> Google Sheets veritabanı ile senkronize ediliyor...
-      </div>
+        <div class="form-group hidden" id="passwordGroup">
+          <label for="loginPassword">Admin Şifresi</label>
+          <input
+            type="password"
+            id="loginPassword"
+            placeholder="Admin şifresini girin"
+          />
+        </div>
 
-      <!-- KPI ÖZET KARTLARI -->
-      <div id="dashboardStatsBar" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6"></div>
-
-      <!-- MODÜL İÇERİĞİ -->
-      <div id="moduleContainer"></div>
-    </main>
-  </div>
-</div>
-
-<!-- EVRENSEL DÜZENLEME MODALI -->
-<div id="editModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 my-8 border border-slate-200">
-    <div class="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
-      <h3 id="editModalTitle" class="text-base font-extrabold text-slate-900">✏️ Kayıt Düzenle</h3>
-      <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-red-600 font-bold">✕</button>
-    </div>
-    <form id="editModalForm" onsubmit="submitUniversalEdit(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm max-h-[70vh] overflow-y-auto pr-1"></form>
-    <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 mt-4">
-      <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100">İptal</button>
-      <button type="submit" form="editModalForm" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">💾 Değişiklikleri Kaydet</button>
+        <button type="submit">Giriş Yap</button>
+        <div id="loginStatus" class="status-msg"></div>
+      </form>
     </div>
   </div>
-</div>
 
-<script>
-let currentUser = null;
-let db = {};
-let loginMode = "personel";
-let activeModule = "Firmalar";
-let leafletMaps = {};
-let rowStore = {};
-let activeEditContext = null;
-
-const BASE_MODULES = [
-  { id: "Firmalar", label: "İD Firmalar", icon: "🏢", sheet: "Firmalar" },
-  { id: "Gunluk_Log", label: "Günlük Olay Logu", icon: "📋", sheet: "Gunluk_Log" },
-  { id: "Hidrantlar", label: "Hidrant Takip", icon: "🚰", sheet: "Hidrantlar" },
-  { id: "YSC_Cihazlari", label: "YSC Cihazları", icon: "🧯", sheet: "YSC_Cihazlari" },
-  { id: "Arac_Arizalari", label: "Araç Arızaları", icon: "🚛", sheet: "Arac_Arizalari" },
-  { id: "Personeller", label: "Personel & Yetki", icon: "👮", sheet: "Personeller" },
-  { id: "Duyurular", label: "Duyurular", icon: "📢", sheet: "Duyurular" },
-  { id: "Egitim", label: "Eğitim Planlama", icon: "🎓", sheet: "Egitim" },
-  { id: "Sunumlar", label: "Eğitim Sunumları", icon: "📑", sheet: "Sunumlar" },
-  { id: "Ekipmanlar", label: "Ekipman & Depo", icon: "🧰", sheet: "Ekipmanlar" },
-  { id: "Admin_Panel", label: "Admin Yönetim Paneli", icon: "⚙️", sheet: "Tanimlar", adminOnly: true }
-];
-
-const SYSTEM_SHEETS = new Set([
-  "Firmalar","Gunluk_Log","Hidrantlar","YSC_Cihazlari","Arac_Arizalari",
-  "Personeller","Duyurular","Egitim","Sunumlar","Ekipmanlar",
-  "Tanimlar","Silme_Talepleri","Sekme_Yapisi"
-]);
-
-setInterval(() => {
-  const el = document.getElementById("liveClockBadge");
-  if (el) el.textContent = nowStr();
-}, 1000);
-
-function isAdminUser() {
-  return Boolean(currentUser && String(currentUser.rol || "").trim() === "Admin");
-}
-
-function canUserEdit() {
-  if (!currentUser) return false;
-  if (isAdminUser()) return true;
-  const perms = String(currentUser.yetkiler || "").toUpperCase().split(",").map(s => s.trim());
-  return perms.includes("DUZENLE") || perms.includes("TUMU");
-}
-
-function canUserDeleteDirect() {
-  if (!currentUser) return false;
-  if (isAdminUser()) return true;
-  const perms = String(currentUser.yetkiler || "").toUpperCase().split(",").map(s => s.trim());
-  return perms.includes("SIL") || perms.includes("TUMU");
-}
-
-function registerRow(sheetName, rowObj) {
-  const key = sheetName + "::" + (rowObj._rowIndex || Math.random());
-  rowStore[key] = { sheetName, rowObj };
-  return key;
-}
-
-function getStoredRow(key) {
-  return rowStore[key] || null;
-}
-
-function escHtml(str) {
-  return String(str ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function switchLoginMode(mode) {
-  loginMode = mode;
-  const userInp = document.getElementById("loginUser");
-  const passGrp = document.getElementById("adminPassGroup");
-  const lbl = document.getElementById("loginUserLabel");
-  const errBox = document.getElementById("loginError");
-  if (errBox) errBox.classList.add("hidden");
-
-  if (mode === "admin") {
-    document.getElementById("tabAdminBtn").className = "w-1/2 py-2 text-xs font-bold rounded-lg bg-red-600 text-white shadow-sm transition";
-    document.getElementById("tabPersonelBtn").className = "w-1/2 py-2 text-xs font-bold rounded-lg text-slate-600 transition";
-    lbl.textContent = "Admin Kullanıcı Adı";
-    userInp.maxLength = 30;
-    userInp.placeholder = "MRTORTC";
-    passGrp.classList.remove("hidden");
-  } else {
-    document.getElementById("tabPersonelBtn").className = "w-1/2 py-2 text-xs font-bold rounded-lg bg-red-600 text-white shadow-sm transition";
-    document.getElementById("tabAdminBtn").className = "w-1/2 py-2 text-xs font-bold rounded-lg text-slate-600 transition";
-    lbl.textContent = "11 Haneli T.C. Kimlik Numarası";
-    userInp.maxLength = 11;
-    userInp.placeholder = "11 haneli T.C. giriniz";
-    passGrp.classList.add("hidden");
-  }
-}
-
-async function apiCall(payload) {
-  document.getElementById("loadingBanner").classList.remove("hidden");
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 18000);
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload),
-      redirect: "follow",
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-    const text = await res.text();
-    try {
-      return JSON.parse(text);
-    } catch (parseErr) {
-      return { status: "error", message: "Apps Script yanıtı okunamadı. Dağıtım izninin 'Herkes' olduğundan emin olun." };
-    }
-  } catch (e) {
-    if (e.name === "AbortError") {
-      return { status: "error", message: "Sunucu yanıt süresi doldu (18 sn)." };
-    }
-    return { status: "error", message: "Bağlantı hatası: " + e.message };
-  } finally {
-    document.getElementById("loadingBanner").classList.add("hidden");
-  }
-}
-
-async function handleLoginSubmit(e) {
-  e.preventDefault();
-  const errBox = document.getElementById("loginError");
-  errBox.classList.add("hidden");
-  const username = document.getElementById("loginUser").value.trim();
-  const password = document.getElementById("loginPass").value.trim();
-
-  if (loginMode === "personel" && !/^\d{11}$/.test(username)) {
-    errBox.textContent = "Lütfen geçerli 11 haneli T.C. Kimlik Numarası giriniz.";
-    errBox.classList.remove("hidden");
-    return;
-  }
-
-  const btn = document.getElementById("loginBtn");
-  btn.disabled = true;
-  btn.textContent = "Kontrol ediliyor...";
-
-  try {
-    const res = await apiCall({ action: "login", username, password });
-    if (res && res.status === "success") {
-      currentUser = res.user;
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("portalApp").classList.remove("hidden");
-      updateUserBadgeUI();
-      await refreshAllData();
-    } else {
-      errBox.textContent = (res && res.message) ? res.message : "Giriş başarısız.";
-      errBox.classList.remove("hidden");
-    }
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Panele Giriş Yap";
-  }
-}
-
-function updateUserBadgeUI() {
-  document.getElementById("activeUserInfo").textContent = currentUser.adSoyad;
-  const badges = [`<span class="px-2 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/40 text-[10px] font-bold">${escHtml(currentUser.rol)}</span>`];
-  if (canUserEdit()) badges.push(`<span class="px-2 py-0.5 rounded bg-blue-600/30 text-blue-300 border border-blue-500/40 text-[10px] font-bold">✏️ Düzenle</span>`);
-  if (canUserDeleteDirect()) badges.push(`<span class="px-2 py-0.5 rounded bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">🗑️ Sil</span>`);
-  document.getElementById("activeUserPerms").innerHTML = badges.join("");
-}
-
-function logout() {
-  currentUser = null;
-  document.getElementById("portalApp").classList.add("hidden");
-  document.getElementById("loginScreen").classList.remove("hidden");
-}
-
-function toggleMobileMenu() {
-  document.getElementById("sidebar").classList.toggle("hidden");
-}
-
-async function refreshAllData() {
-  const res = await apiCall({ action: "getAllData" });
-  if (res && res.status === "success" && res.data) {
-    db = res.data;
-    renderDashboardStats();
-    buildSidebar();
-    renderModule(activeModule);
-  } else {
-    alert("Veri eşitlenemedi: " + ((res && res.message) || "Sunucu yanıtı geçersiz."));
-  }
-}
-
-function renderDashboardStats() {
-  const bar = document.getElementById("dashboardStatsBar");
-  if (!bar) return;
-  const firmalar = ((db.Firmalar && db.Firmalar.rows) || []).length;
-  const loglar = ((db.Gunluk_Log && db.Gunluk_Log.rows) || []).length;
-  const hidrantRows = (db.Hidrantlar && db.Hidrantlar.rows) || [];
-  const hidrantGayrifaal = hidrantRows.filter(r => trLower(r.Durumu) === "gayrifaal").length;
-  const yscRows = (db.YSC_Cihazlari && db.YSC_Cihazlari.rows) || [];
-  const arizaRows = (db.Arac_Arizalari && db.Arac_Arizalari.rows) || [];
-  const aktifAriza = arizaRows.filter(r => r.Durum !== "İşlem Tamamlandı").length;
-  const talepler = ((db.Silme_Talepleri && db.Silme_Talepleri.rows) || []).length;
-
-  const cards = [
-    { title: "Kayıtlı Firma", val: firmalar, sub: "İD İşletme", icon: "🏢", accent: "border-l-slate-700" },
-    { title: "Günlük Log", val: loglar, sub: "Olay Kaydı", icon: "📋", accent: "border-l-blue-600" },
-    { title: "Hidrant Ağı", val: hidrantRows.length, sub: `${hidrantGayrifaal} Gayrifaal`, icon: "🚰", accent: "border-l-cyan-600" },
-    { title: "YSC Cihazı", val: yscRows.length, sub: "Kontrol Edilen", icon: "🧯", accent: "border-l-emerald-600" },
-    { title: "Araç Arıza", val: aktifAriza, sub: `Toplam ${arizaRows.length} Kayıt`, icon: "🚛", accent: "border-l-amber-600" },
-    { title: "Silme Talebi", val: talepler, sub: "Admin Onayı", icon: "📩", accent: "border-l-red-600" }
-  ];
-
-  bar.innerHTML = cards.map(c => `
-    <div class="bg-white rounded-xl p-3.5 shadow-xs border border-slate-200 border-l-4 ${c.accent} flex items-center justify-between">
+  <!-- PORTAL EKRANI -->
+  <div id="portalView" class="container hidden">
+    <div class="topbar">
       <div>
-        <div class="text-[11px] font-bold text-slate-500 uppercase">${c.title}</div>
-        <div class="text-xl font-extrabold text-slate-900 mt-0.5">${c.val}</div>
-        <div class="text-[10px] text-slate-400 mt-0.5">${c.sub}</div>
+        <h1>AOSB İtfaiye Operasyon Paneli</h1>
+        <div id="currentUserInfo" class="user-badge"></div>
       </div>
-      <div class="text-2xl opacity-80">${c.icon}</div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" class="secondary" id="refreshBtn">Sheet'ten Yenile</button>
+        <button type="button" class="secondary" id="logoutBtn">Çıkış</button>
+      </div>
     </div>
-  `).join("");
-}
 
-function getCustomTabsMeta() {
-  const metaRows = (db.Sekme_Yapisi && db.Sekme_Yapisi.rows) || [];
-  const metaMap = {};
-  metaRows.forEach(r => {
-    let parsedFields = [];
-    try { parsedFields = JSON.parse(r.Alan_Tanimlari || "[]"); } catch (e) {}
-    metaMap[r.Sekme_Adi] = {
-      sheet: r.Sekme_Adi,
-      label: r.Gorunen_Ad || r.Sekme_Adi.replace(/_/g, " "),
-      icon: r.Ikon || "📌",
-      fields: parsedFields
-    };
-  });
+    <div class="card">
+      <div class="tabs" id="sheetTabs"></div>
+      <div id="syncStatus" class="status-msg"></div>
+    </div>
 
-  const customSheetNames = Object.keys(db).filter(k => !SYSTEM_SHEETS.has(k));
-  return customSheetNames.map(sheetName => {
-    if (metaMap[sheetName]) return { id: sheetName, ...metaMap[sheetName], isCustom: true };
-    const headers = ((db[sheetName] && db[sheetName].headers) || []).filter(h => h !== "ID");
-    return {
-      id: sheetName,
-      sheet: sheetName,
-      label: sheetName.replace(/_/g, " "),
-      icon: "📌",
-      fields: headers.map(h => ({ name: h, type: "text", options: "" })),
-      isCustom: true
-    };
-  });
-}
+    <!-- YENİ KAYIT EKLEME -->
+    <div class="card" id="createCard">
+      <h3>Yeni Kayıt Ekle (<span id="createSheetTitle"></span>)</h3>
+      <div id="dynamicCreateFields" class="grid-2"></div>
+      <button type="button" id="addRecordBtn" style="max-width: 240px;">Kaydı Google Sheet'e Ekle</button>
+      <div id="createStatus" class="status-msg"></div>
+    </div>
 
-function getAllowedModules() {
-  const customMods = getCustomTabsMeta();
-  const allList = [...BASE_MODULES, ...customMods];
+    <!-- VERİ TABLOSU -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;">Kayıtlar (<span id="activeSheetTitle"></span>)</h3>
+        <span id="rowCountBadge" style="color:var(--muted); font-size:13px;"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
-  if (isAdminUser() || currentUser.izinliSekmeler === "TUMU") return allList;
-  const allowed = String(currentUser.izinliSekmeler || "").split(",").map(s => s.trim());
-  return allList.filter(m => !m.adminOnly && allowed.includes(m.sheet));
-}
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxFc1_MvfQeLuMcQmwhJKZpJI7wsJ4RW98saqPEx6gHOgBFEidHrU2cWyXdsIBJnilGiQ/exec";
+    const ADMIN_PASSWORD_FALLBACK = "*8Emraheren*";
 
-function buildSidebar() {
-  const nav = document.getElementById("sideNavList");
-  const allowed = getAllowedModules();
-  if (!allowed.some(m => m.id === activeModule) && allowed.length > 0) {
-    activeModule = allowed[0].id;
-  }
-  nav.innerHTML = allowed.map(m => `
-    <button onclick="selectModule('${escHtml(m.id)}')" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg transition hover:bg-slate-900 ${activeModule === m.id ? 'active' : 'text-slate-400 hover:text-white'}">
-      <span class="text-base">${escHtml(m.icon || "📌")}</span>
-      <span class="truncate">${escHtml(m.label)}</span>
-    </button>
-  `).join("");
-}
+    const SHEET_LIST = [
+      "Firmalar",
+      "Gunluk_Log",
+      "Hidrantlar",
+      "YSC_Cihazlari",
+      "Arac_Arizalari",
+      "Personeller",
+      "Duyurular",
+      "Egitim",
+      "Sunumlar",
+      "Ekipmanlar",
+      "Tanimlar",
+      "Silme_Talepleri",
+      "Sekme_Yapisi"
+    ];
 
-function selectModule(id) {
-  activeModule = id;
-  buildSidebar();
-  renderModule(id);
-  if (window.innerWidth < 768) document.getElementById("sidebar").classList.add("hidden");
-}
+    let currentUser = null;
+    let activeSheet = "Firmalar";
+    let currentRows = [];
+    let currentHeaders = [];
+    let pollTimer = null;
 
-function getOptions(kategori) {
-  const rows = (db.Tanimlar && db.Tanimlar.rows) || [];
-  return rows.filter(r => r.Kategori === kategori).map(r => r.Deger);
-}
+    const PortalAPI = {
+      async post(payload) {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const text = await res.text();
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch (_) {
+          throw new Error("Sunucudan geçersiz JSON yanıtı döndü.");
+        }
+        if (!json.ok) {
+          throw new Error(json.error || "İşlem başarısız.");
+        }
+        return json;
+      },
 
-function getPersonelOptions() {
-  const rows = (db.Personeller && db.Personeller.rows) || [];
-  return rows.map(r => r.Ad_Soyad);
-}
+      async getRows(sheetName) {
+        const url = `${APPS_SCRIPT_URL}?action=read&sheet=${encodeURIComponent(sheetName)}&_t=${Date.now()}`;
+        const res = await fetch(url, { method: "GET", cache: "no-store" });
+        const json = await res.json();
+        if (!json.ok) {
+          throw new Error(json.error || "Veriler okunamadı.");
+        }
+        return json.rows || [];
+      },
 
-function nowStr() {
-  const d = new Date();
-  return d.toLocaleDateString("tr-TR") + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-}
+      async getAllSheets() {
+        const url = `${APPS_SCRIPT_URL}?action=readAll&_t=${Date.now()}`;
+        const res = await fetch(url, { method: "GET", cache: "no-store" });
+        const json = await res.json();
+        if (!json.ok) {
+          throw new Error(json.error || "Tablolar okunamadı.");
+        }
+        return json.data || {};
+      },
 
-function formatReadableDate(val) {
-  if (!val) return "-";
-  const s = String(val).trim();
-  if (/^\d{2}\.\d{2}\.\d{4}/.test(s)) return s;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-    const [y, m, d] = s.split("-");
-    return `${d}.${m}.${y}`;
-  }
-  const dt = new Date(s);
-  if (!isNaN(dt.getTime())) {
-    const hasTime = s.includes("T") || s.includes(":");
-    const datePart = dt.toLocaleDateString("tr-TR");
-    if (hasTime) {
-      const timePart = dt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-      return `${datePart} ${timePart}`;
-    }
-    return datePart;
-  }
-  return s;
-}
+      async login(mode, identifier, password) {
+        try {
+          const res = await this.post({
+            action: "login",
+            mode,
+            identifier,
+            password
+          });
+          return res.user;
+        } catch (err) {
+          // Apps Script'te login action henüz eklenmemişse Personeller tablosu üzerinden doğrudan doğrulama
+          const personRows = await this.getRows("Personeller");
+          const cleanId = String(identifier || "").trim();
+          const cleanTc = cleanId.replace(/\D/g, "");
+          const cleanPass = String(password || "");
 
-function nextId(sheetName, prefix) {
-  const rows = (db[sheetName] && db[sheetName].rows) || [];
-  let maxNum = rows.length;
-  rows.forEach(r => {
-    const match = String(r.ID || "").match(/(\d+)$/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      if (num >= maxNum) maxNum = num;
-    }
-  });
-  return prefix + "-" + String(maxNum + 1).padStart(3, "0");
-}
+          const matched = personRows.find(u => {
+            const rowTc = String(u.TC_Kimlik || "").replace(/\D/g, "").trim();
+            const rowName = String(u.Ad_Soyad || "").trim().toLowerCase();
+            return (cleanTc && rowTc && cleanTc === rowTc) ||
+                   (cleanId && rowName && cleanId.toLowerCase() === rowName);
+          });
 
-function sendWhatsApp(text) {
-  const url = `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text)}`;
-  window.open(url, "_blank");
-}
-
-async function sendEmailReport(subject, body) {
-  const res = await apiCall({ action: "sendMail", to: ADMIN_MAIL, subject, body });
-  alert(res.message || "E-posta işlemi tamamlandı.");
-}
-
-function exportTablePDF(title, headers, rowsData) {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: "landscape" });
-  doc.setFontSize(14);
-  doc.text("MRTORTC ITFAIYE YONETIM PANELI - " + trToAscii(title), 14, 15);
-  doc.setFontSize(9);
-  doc.text("Rapor Tarihi: " + trToAscii(nowStr()), 14, 21);
-  doc.autoTable({
-    startY: 26,
-    head: [headers.map(h => trToAscii(String(h || "")))],
-    body: rowsData.map(r => r.map(c => trToAscii(formatReadableDate(c)))),
-    styles: { fontSize: 8 }
-  });
-  doc.save(trToAscii(title).replace(/\s+/g, "_") + ".pdf");
-}
-
-function trToAscii(str) {
-  const map = { "ç":"c","Ç":"C","ğ":"g","Ğ":"G","ı":"i","İ":"I","ö":"o","Ö":"O","ş":"s","Ş":"S","ü":"u","Ü":"U" };
-  return String(str || "").replace(/[çÇğĞıİöÖşŞüÜ]/g, m => map[m] || m);
-}
-
-function trLower(str) {
-  return String(str || "").toLocaleLowerCase("tr-TR");
-}
-
-function readImageAsDataUrl(fileInput, hiddenInputId, previewId) {
-  const file = fileInput.files && fileInput.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const maxW = 640;
-      const scale = img.width > maxW ? maxW / img.width : 1;
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const compressed = canvas.toDataURL("image/jpeg", 0.65);
-      document.getElementById(hiddenInputId).value = compressed;
-      const prev = document.getElementById(previewId);
-      if (prev) {
-        prev.src = compressed;
-        prev.classList.remove("hidden");
-      }
-    };
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-function triggerAutoLocation(inputId, mapId) {
-  const inp = document.getElementById(inputId);
-  if (!navigator.geolocation) {
-    alert("Tarayıcınız konum servisini desteklemiyor.");
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      const { latitude, longitude } = pos.coords;
-      const coordStr = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-      if (inp) inp.value = coordStr;
-      if (mapId && leafletMaps[mapId]) {
-        leafletMaps[mapId].map.setView([latitude, longitude], 16);
-        leafletMaps[mapId].marker.setLatLng([latitude, longitude]);
-      }
-    },
-    err => {
-      alert("Konum alınamadı: " + err.message + ". Harita üzerinden pini manuel sürükleyebilirsiniz.");
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-function initLocationMap(mapId, inputId, existingPins = []) {
-  setTimeout(() => {
-    const el = document.getElementById(mapId);
-    if (!el) return;
-    if (leafletMaps[mapId] && leafletMaps[mapId].map) {
-      leafletMaps[mapId].map.remove();
-    }
-    const defaultLat = 36.9914, defaultLng = 35.3308;
-    const map = L.map(mapId).setView([defaultLat, defaultLng], 13);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
-
-    const marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map).bindPopup("Seçilen Konum Pini (Sürükleyebilirsiniz)");
-
-    const setCoord = (lat, lng) => {
-      const inp = document.getElementById(inputId);
-      if (inp) inp.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-    };
-
-    const existingInp = document.getElementById(inputId);
-    if (existingInp && existingInp.value && existingInp.value.includes(",")) {
-      const [pLat, pLng] = existingInp.value.split(",").map(Number);
-      if (!isNaN(pLat) && !isNaN(pLng)) {
-        map.setView([pLat, pLng], 15);
-        marker.setLatLng([pLat, pLng]);
-      }
-    } else {
-      setCoord(defaultLat, defaultLng);
-    }
-
-    marker.on("dragend", () => {
-      const pos = marker.getLatLng();
-      setCoord(pos.lat, pos.lng);
-    });
-    map.on("click", (e) => {
-      marker.setLatLng(e.latlng);
-      setCoord(e.latlng.lat, e.latlng.lng);
-    });
-
-    const bounds = [];
-    existingPins.forEach(pin => {
-      const parts = String(pin.coord || "").split(",").map(Number);
-      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-        const m = L.circleMarker([parts[0], parts[1]], {
-          radius: 8,
-          fillColor: pin.color || "#1d4ed8",
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 0.9
-        }).addTo(map);
-        m.bindPopup(pin.popup || "Kayıtlı Nokta");
-        bounds.push([parts[0], parts[1]]);
-      }
-    });
-
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          const { latitude, longitude } = pos.coords;
-          if (!existingInp || !existingInp.value || existingInp.value === `${defaultLat.toFixed(6)}, ${defaultLng.toFixed(6)}`) {
-            map.setView([latitude, longitude], 15);
-            marker.setLatLng([latitude, longitude]);
-            setCoord(latitude, longitude);
+          if (!matched) {
+            throw new Error("T.C. Kimlik veya kullanıcı kaydı Personeller listesinde bulunamadı.");
           }
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
-    }
 
-    if (bounds.length > 0 && (!existingInp || !existingInp.value)) {
-      map.fitBounds(bounds, { padding: [25, 25], maxZoom: 15 });
-    }
+          if (String(matched.Durum || "Aktif").trim().toLowerCase() !== "aktif") {
+            throw new Error("Kullanıcı kaydı aktif değil.");
+          }
 
-    leafletMaps[mapId] = { map, marker };
-  }, 120);
-}
+          const isAdminRow = String(matched.Rol || "").trim().toLowerCase() === "admin";
+          if (mode === "admin" || isAdminRow) {
+            const expectedPass = String(matched.Sifre || "").trim() || ADMIN_PASSWORD_FALLBACK;
+            if (cleanPass !== expectedPass) {
+              throw new Error("Admin şifresi hatalı.");
+            }
+          }
 
-/* EVRENSEL DÜZENLEME MODALI */
-function openEditByKey(key, titleLabel) {
-  if (!canUserEdit()) {
-    alert("Bu kaydı düzenleme yetkiniz bulunmuyor. Yetki için Admin ile görüşün.");
-    return;
-  }
-  const item = getStoredRow(key);
-  if (!item) {
-    alert("Kayıt referansı bulunamadı. Lütfen 'Verileri Eşitle' butonuna basın.");
-    return;
-  }
-  const { sheetName, rowObj } = item;
-  const rowIndex = Number(rowObj._rowIndex);
-  if (!rowIndex || rowIndex < 2) {
-    alert("Satır numarası bulunamadı.");
-    return;
-  }
+          return {
+            ID: matched.ID || "",
+            TC_Kimlik: matched.TC_Kimlik || "",
+            Ad_Soyad: matched.Ad_Soyad || "",
+            Gorev_Unvan: matched.Gorev_Unvan || "",
+            Rol: isAdminRow ? "Admin" : (matched.Rol || "Personel"),
+            Izinli_Sekmeler: matched.Izinli_Sekmeler || ""
+          };
+        }
+      },
 
-  activeEditContext = { sheetName, rowObj, rowIndex };
-  document.getElementById("editModalTitle").textContent = `✏️ Düzenle: ${titleLabel || sheetName} (${rowObj.ID || "Satır " + rowIndex})`;
+      async createRow(sheetName, data) {
+        return this.post({
+          action: "create",
+          sheet: sheetName,
+          data
+        });
+      },
 
-  const sheetHeaders = (db[sheetName] && db[sheetName].headers && db[sheetName].headers.length > 0)
-    ? db[sheetName].headers
-    : Object.keys(rowObj).filter(k => k !== "_rowIndex");
+      async deleteRow(sheetName, id, rowIndex) {
+        return this.post({
+          action: "delete",
+          sheet: sheetName,
+          id,
+          rowIndex
+        });
+      }
+    };
 
-  const formEl = document.getElementById("editModalForm");
-  formEl.innerHTML = sheetHeaders.map(col => {
-    const val = rowObj[col] ?? "";
-    const isReadOnly = col === "ID" || col === "Kayit_Zamani" || col === "Tarih_Saat" || col === "Kayit_Tarihi" || col === "Eklenme_Tarihi";
+    // Giriş tipi değişimi (Personel / Admin)
+    const loginModeEl = document.getElementById("loginMode");
+    const passwordGroupEl = document.getElementById("passwordGroup");
+    const identifierLabelEl = document.getElementById("identifierLabel");
+    const loginIdentifierEl = document.getElementById("loginIdentifier");
 
-    if (sheetName === "Personeller" && col === "Yetkiler") {
-      const pList = String(val).toUpperCase().split(",").map(s => s.trim());
-      return `
-        <div class="md:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <label class="block text-xs font-bold text-slate-800 mb-2">PERSONEL İŞLEM YETKİLERİ (Admin Belirler)</label>
-          <div class="flex flex-wrap gap-4 text-xs">
-            <label class="flex items-center gap-2 font-semibold cursor-pointer">
-              <input type="checkbox" id="edit_perm_duzenle" ${pList.includes("DUZENLE") ? "checked" : ""} class="w-4 h-4 accent-blue-600" />
-              ✏️ Kayıtları Düzenleyebilir
-            </label>
-            <label class="flex items-center gap-2 font-semibold cursor-pointer">
-              <input type="checkbox" id="edit_perm_sil" ${pList.includes("SIL") ? "checked" : ""} class="w-4 h-4 accent-red-600" />
-              🗑️ Kayıtları Kalıcı Silebilir
-            </label>
-          </div>
-        </div>
-      `;
-    }
-
-    let optionsList = null;
-    if (col === "Plaka" || col === "Arac_Plakasi") optionsList = sheetName === "Ekipmanlar" ? ["Depo Stok", ...getOptions("Plaka")] : getOptions("Plaka");
-    else if (col === "Birim") optionsList = getOptions("Birim");
-    else if (col === "Tur" && sheetName === "YSC_Cihazlari") optionsList = getOptions("YSC_Tur");
-    else if (col === "KG") optionsList = getOptions("YSC_KG");
-    else if (col === "Durum" && sheetName === "YSC_Cihazlari") optionsList = getOptions("YSC_Durum");
-    else if (col === "Tesis_Turu") optionsList = getOptions("Hidrant_Tesis_Turu");
-    else if (col === "Durumu" && sheetName === "Hidrantlar") optionsList = getOptions("Hidrant_Durum");
-    else if (col === "Olay_Turu") optionsList = getOptions("Olay_Turu");
-    else if (col === "Durum" && sheetName === "Egitim") optionsList = getOptions("Egitim_Durum");
-    else if (col === "Durum" && sheetName === "Arac_Arizalari") optionsList = ["İşlem Tamamlandı", "Devam Ediyor", "Gayrifaal"];
-    else if (col === "Bolge") optionsList = ["1. Bölge", "2. Bölge", "3. Bölge", "4. Bölge", "5. Bölge"];
-    else if (col === "Rol") optionsList = ["Personel", "Alt Admin", "Admin"];
-    else if (col === "Durum" && sheetName === "Personeller") optionsList = ["Aktif", "Pasif"];
-    else if (["Kayit_Eden_Personel", "Kayit_Yapan_Personel", "Sorumlu_Personel", "Personel", "Egitimi_Veren_Personel"].includes(col)) {
-      optionsList = getPersonelOptions();
-    }
-
-    if (optionsList && optionsList.length > 0) {
-      const merged = optionsList.includes(String(val)) ? optionsList : [String(val), ...optionsList].filter(Boolean);
-      return `
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">${escHtml(col)}</label>
-          <select data-edit-col="${escHtml(col)}" class="w-full border border-slate-300 rounded-xl p-2 text-xs bg-white">
-            ${merged.map(opt => `<option value="${escHtml(opt)}" ${String(opt) === String(val) ? "selected" : ""}>${escHtml(opt)}</option>`).join("")}
-          </select>
-        </div>
-      `;
-    }
-
-    if (col === "Mesaj" || col === "Kisa_Aciklama_Rapor" || col === "Ariza_Aciklamasi" || col === "Adres_Tarifi") {
-      return `
-        <div class="md:col-span-2">
-          <label class="block text-xs font-bold text-slate-700 mb-1">${escHtml(col)}</label>
-          <textarea data-edit-col="${escHtml(col)}" rows="2" class="w-full border border-slate-300 rounded-xl p-2 text-xs">${escHtml(val)}</textarea>
-        </div>
-      `;
-    }
-
-    if (col === "Konum_Lat_Lng") {
-      return `
-        <div class="md:col-span-2">
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-slate-700">${escHtml(col)}</label>
-            <button type="button" onclick="triggerAutoLocation('edit_coord_inp', null)" class="bg-emerald-600 text-white text-[11px] px-2.5 py-1 rounded-lg font-semibold">📍 Güncel Konumumu Al</button>
-          </div>
-          <input type="text" id="edit_coord_inp" data-edit-col="${escHtml(col)}" value="${escHtml(val)}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-mono" />
-        </div>
-      `;
-    }
-
-    return `
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">${escHtml(col)}</label>
-        <input type="text" data-edit-col="${escHtml(col)}" value="${escHtml(col === "Degistirilme_Tarihi" ? nowStr() : val)}" ${isReadOnly ? "readonly" : ""} class="w-full border border-slate-300 rounded-xl p-2 text-xs ${isReadOnly ? "bg-slate-100 text-slate-500" : "bg-white"}" />
-      </div>
-    `;
-  }).join("");
-
-  document.getElementById("editModal").classList.remove("hidden");
-}
-
-function closeEditModal() {
-  document.getElementById("editModal").classList.add("hidden");
-  activeEditContext = null;
-}
-
-async function submitUniversalEdit(e) {
-  e.preventDefault();
-  if (!activeEditContext) return;
-  const { sheetName, rowObj, rowIndex } = activeEditContext;
-  const updatedData = { ...rowObj };
-
-  document.querySelectorAll("#editModalForm [data-edit-col]").forEach(el => {
-    updatedData[el.dataset.editCol] = el.value;
-  });
-
-  if (sheetName === "Personeller") {
-    const pArr = [];
-    if (document.getElementById("edit_perm_duzenle")?.checked) pArr.push("DUZENLE");
-    if (document.getElementById("edit_perm_sil")?.checked) pArr.push("SIL");
-    updatedData.Yetkiler = pArr.length > 0 ? pArr.join(",") : "YOK";
-  }
-
-  if ("Degistirilme_Tarihi" in updatedData) {
-    updatedData.Degistirilme_Tarihi = nowStr();
-  }
-
-  const res = await apiCall({
-    action: "updateRow",
-    sheetName,
-    rowIndex,
-    data: updatedData
-  });
-
-  if (res && res.status === "success") {
-    db = res.data;
-    closeEditModal();
-    renderDashboardStats();
-    alert("Kayıt Google Sheets üzerinde başarıyla güncellendi.");
-    renderModule(activeModule);
-  } else {
-    alert("Güncelleme hatası: " + (res && res.message ? res.message : "Bilinmeyen hata"));
-  }
-}
-
-/* EVRENSEL SİLME VE SİLME TALEBİ */
-async function handleDeleteByKey(key, summaryText) {
-  const item = getStoredRow(key);
-  if (!item) {
-    alert("Kayıt referansı bulunamadı. Sayfayı yenileyip tekrar deneyin.");
-    return;
-  }
-  const { sheetName, rowObj } = item;
-  const rowIndex = Number(rowObj._rowIndex);
-
-  if (canUserDeleteDirect()) {
-    if (!confirm(`"${summaryText}" kaydını Google Sheets üzerinden kalıcı olarak silmek istediğinize emin misiniz?`)) return;
-    if (!rowIndex || rowIndex < 2) {
-      alert("Satır indeksi bulunamadı. Verileri eşitleyip tekrar deneyin.");
-      return;
-    }
-    const res = await apiCall({ action: "deleteRow", sheetName, rowIndex, id: rowObj.ID || "" });
-    if (res && res.status === "success") {
-      db = res.data;
-      renderDashboardStats();
-      alert("Kayıt kalıcı olarak silindi.");
-      renderModule(activeModule);
-    } else {
-      alert("Silme hatası: " + (res && res.message ? res.message : "Bilinmeyen hata"));
-    }
-  } else {
-    const konu = prompt("Admin'e iletilecek silme gerekçesini / konusunu yazın:", summaryText);
-    if (!konu) return;
-    const res = await apiCall({
-      action: "requestDelete",
-      talepEden: currentUser.adSoyad,
-      sekme: sheetName,
-      kayitId: rowObj.ID || "-",
-      kayitOzeti: konu
+    loginModeEl.addEventListener("change", () => {
+      if (loginModeEl.value === "admin") {
+        passwordGroupEl.classList.remove("hidden");
+        identifierLabelEl.textContent = "Admin T.C. Kimlik veya Ad Soyad";
+        loginIdentifierEl.placeholder = "Örn: Amir Murat Ortaç veya 10000000001";
+      } else {
+        passwordGroupEl.classList.add("hidden");
+        document.getElementById("loginPassword").value = "";
+        identifierLabelEl.textContent = "T.C. Kimlik Numarası";
+        loginIdentifierEl.placeholder = "11 haneli T.C. Kimlik numaranızı girin";
+      }
     });
-    if (res && res.status === "success") {
-      await refreshAllData();
+
+    // Giriş formu gönderimi
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("loginStatus");
+      statusEl.className = "status-msg";
+      statusEl.textContent = "Doğrulanıyor...";
+
+      const mode = loginModeEl.value;
+      const identifier = loginIdentifierEl.value.trim();
+      const password = document.getElementById("loginPassword").value;
+
+      try {
+        const user = await PortalAPI.login(mode, identifier, password);
+        currentUser = user;
+        sessionStorage.setItem("mrtortc_portal_user", JSON.stringify(user));
+        showPortal();
+      } catch (err) {
+        statusEl.className = "status-msg error";
+        statusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      currentUser = null;
+      sessionStorage.removeItem("mrtortc_portal_user");
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById("portalView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      loadSheet(activeSheet, true);
+    });
+
+    function showPortal() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("portalView").classList.remove("hidden");
+      document.getElementById("currentUserInfo").textContent =
+        `${currentUser.Ad_Soyad} (${currentUser.Rol}${currentUser.Gorev_Unvan ? " — " + currentUser.Gorev_Unvan : ""})`;
+
+      renderTabs();
+      loadSheet(activeSheet, false);
+
+      if (pollTimer) clearInterval(pollTimer);
+      // Google Sheet'e manuel eklenen satırları otomatik yakalamak için periyodik tazeleme
+      pollTimer = setInterval(() => {
+        loadSheet(activeSheet, false).catch(() => {});
+      }, 15000);
     }
-    alert((res && res.message) || "Silme talebi Admin'e iletildi.");
-    sendWhatsApp(`🗑️ SİLME TALEBİ\nTalep Eden: ${currentUser.adSoyad}\nSekme: ${sheetName}\nKayıt ID: ${rowObj.ID || "-"}\nKonu: ${konu}`);
-  }
-}
 
-function renderActionButtons(key, summaryLabel) {
-  const safeSummary = escHtml(summaryLabel).replace(/'/g, "");
-  const editAllowed = canUserEdit();
-  const deleteDirect = canUserDeleteDirect();
-
-  return `
-    <div class="flex items-center gap-1.5 whitespace-nowrap">
-      ${editAllowed ? `<button type="button" onclick="openEditByKey('${key}', '${safeSummary}')" class="px-2 py-1 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-bold text-[11px]">✏️ Düzenle</button>` : ""}
-      <button type="button" onclick="handleDeleteByKey('${key}', '${safeSummary}')" class="px-2 py-1 rounded-md ${deleteDirect ? "bg-red-50 text-red-700 hover:bg-red-100 border border-red-200" : "bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"} font-bold text-[11px]">
-        ${deleteDirect ? "🗑️ Sil" : "📩 Silme Talebi"}
-      </button>
-    </div>
-  `;
-}
-
-function renderModule(id) {
-  rowStore = {};
-  const container = document.getElementById("moduleContainer");
-  const mod = getAllowedModules().find(m => m.id === id);
-  if (!mod) { container.innerHTML = "<p>Yetkiniz bulunmuyor.</p>"; return; }
-
-  document.getElementById("topbarModuleTitle").textContent = `${mod.icon || "📌"} ${mod.label}`;
-
-  if (id === "Firmalar") return renderFirmalar(container);
-  if (id === "Gunluk_Log") return renderGunlukLog(container);
-  if (id === "Hidrantlar") return renderHidrantlar(container);
-  if (id === "YSC_Cihazlari") return renderYSC(container);
-  if (id === "Arac_Arizalari") return renderAracArizalari(container);
-  if (id === "Personeller") return renderPersoneller(container);
-  if (id === "Duyurular") return renderDuyurular(container);
-  if (id === "Egitim") return renderEgitim(container);
-  if (id === "Sunumlar") return renderSunumlar(container);
-  if (id === "Ekipmanlar") return renderEkipmanlar(container);
-  if (id === "Admin_Panel") return renderAdminPanel(container);
-  if (mod.isCustom) return renderCustomTab(container, mod);
-}
-
-/* 1. ANA SAYFA - İD FİRMALAR */
-function renderFirmalar(container) {
-  const rows = (db.Firmalar && db.Firmalar.rows) || [];
-  const personeller = getPersonelOptions();
-  const pins = rows.map(r => ({
-    coord: r.Konum_Lat_Lng,
-    color: "#dc2626",
-    popup: `<strong>🏢 ${escHtml(r.Isletme_Adi || "Firma")}</strong><br/>${escHtml(r.Adres || "")}<br/>Tel: ${escHtml(r.Telefon || "-")}`
-  }));
-
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">🏢 İD Firmalar Kayıt & Arama</h2>
-        <button onclick="selectModule('Gunluk_Log')" class="bg-slate-900 hover:bg-slate-800 text-white text-xs px-3.5 py-2 rounded-xl font-semibold">📋 Günlük Log Sekmesine Git →</button>
-      </div>
-
-      <div class="bg-red-50/80 border border-red-200 rounded-xl p-3.5 mb-5">
-        <label class="block text-xs font-bold text-red-900 mb-1.5">🔍 Hızlı Firma Arama</label>
-        <input type="text" id="firmaQuickSearch" oninput="filterFirmaQuick()" placeholder="İşletme adı yazın..." class="w-full border border-red-300 rounded-xl px-3.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-red-500" />
-        <div id="firmaQuickResult" class="mt-2 space-y-2"></div>
-      </div>
-
-      <form onsubmit="submitFirma(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-        <div>
-          <label class="font-bold text-xs text-slate-700">İŞLETME ADI *</label>
-          <input type="text" id="f_Isletme_Adi" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">ADRES *</label>
-          <input type="text" id="f_Adres" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">TELEFON</label>
-          <input type="text" id="f_Telefon" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">MAİL</label>
-          <input type="email" id="f_Mail" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">RESİM (1 Adet Dosya Yükle)</label>
-          <input type="file" id="f_ResimFile" accept="image/*" onchange="readImageAsDataUrl(this, 'f_Resim_URL', 'f_ResimPrev')" class="w-full border border-slate-300 rounded-xl p-2 mt-1 text-xs bg-slate-50" />
-          <input type="hidden" id="f_Resim_URL" />
-          <img id="f_ResimPrev" class="hidden mt-2 h-20 rounded-lg border object-cover" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">KAYIT EDEN PERSONEL *</label>
-          <select id="f_Kayit_Eden_Personel" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">
-            ${personeller.map(p => `<option value="${escHtml(p)}" ${p === currentUser.adSoyad ? "selected" : ""}>${escHtml(p)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="md:col-span-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <label class="font-bold text-xs text-slate-700">KONUM * (Otomatik Çekilir — Pini Sürükleyerek Manuel Ayarlayabilirsiniz)</label>
-            <button type="button" onclick="triggerAutoLocation('f_Konum_Lat_Lng', 'map_Firmalar')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">📍 Konumumu Otomatik Çek</button>
-          </div>
-          <input type="text" id="f_Konum_Lat_Lng" required class="w-full border border-slate-300 rounded-xl p-2 mt-1 mb-2 bg-slate-50 font-mono text-xs" />
-          <div id="map_Firmalar" class="map-box"></div>
-        </div>
-        <div class="md:col-span-2">
-          <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Kaydet ve WhatsApp'a Gönder</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-      <h3 class="font-extrabold text-sm text-slate-900 mb-3">Kayıtlı Firmalar (${rows.length})</h3>
-      <table class="w-full text-xs text-left border-collapse">
-        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5 rounded-tl-lg">ID</th><th class="p-2.5">Kayıt Zamanı</th><th class="p-2.5">İşletme Adı</th><th class="p-2.5">Adres</th><th class="p-2.5">Telefon</th><th class="p-2.5">Görsel</th><th class="p-2.5">Konum</th><th class="p-2.5">Personel</th><th class="p-2.5 rounded-tr-lg">İşlem</th></tr></thead>
-        <tbody>
-          ${rows.map(r => {
-            const k = registerRow("Firmalar", r);
-            return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-              <td class="p-2.5 font-mono">${escHtml(r.ID)}</td>
-              <td class="p-2.5">${formatReadableDate(r.Kayit_Zamani)}</td>
-              <td class="p-2.5 font-bold text-slate-900">${escHtml(r.Isletme_Adi)}</td>
-              <td class="p-2.5">${escHtml(r.Adres)}</td>
-              <td class="p-2.5">${escHtml(r.Telefon || "-")}</td>
-              <td class="p-2.5">${r.Resim_URL ? `<img src="${escHtml(r.Resim_URL)}" class="h-10 w-10 object-cover rounded-lg border" />` : "-"}</td>
-              <td class="p-2.5"><a target="_blank" href="https://maps.google.com/?q=${encodeURIComponent(r.Konum_Lat_Lng || "")}" class="text-blue-600 font-semibold underline">Harita</a></td>
-              <td class="p-2.5">${escHtml(r.Kayit_Eden_Personel)}</td>
-              <td class="p-2.5">${renderActionButtons(k, r.Isletme_Adi || "Firma")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-  initLocationMap("map_Firmalar", "f_Konum_Lat_Lng", pins);
-}
-
-function filterFirmaQuick() {
-  const q = trLower(document.getElementById("firmaQuickSearch").value.trim());
-  const box = document.getElementById("firmaQuickResult");
-  if (!q) { box.innerHTML = ""; return; }
-  const rows = (db.Firmalar && db.Firmalar.rows) || [];
-  const matches = rows.filter(r => trLower(r.Isletme_Adi).includes(q));
-  box.innerHTML = matches.length === 0
-    ? `<div class="text-xs text-slate-500">Eşleşen firma bulunamadı.</div>`
-    : matches.map(m => `<div class="bg-white p-2.5 rounded-xl border border-red-200 text-xs flex flex-wrap justify-between gap-2">
-        <div><strong>${escHtml(m.Isletme_Adi)}</strong> — ${escHtml(m.Adres)} | Tel: ${escHtml(m.Telefon || "-")} | Mail: ${escHtml(m.Mail || "-")}</div>
-        <a target="_blank" href="https://maps.google.com/?q=${encodeURIComponent(m.Konum_Lat_Lng || "")}" class="text-red-600 font-bold underline">Konuma Git</a>
-      </div>`).join("");
-}
-
-async function submitFirma(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Firmalar", "FRM"),
-    Kayit_Zamani: nowStr(),
-    Isletme_Adi: document.getElementById("f_Isletme_Adi").value.trim(),
-    Adres: document.getElementById("f_Adres").value.trim(),
-    Telefon: document.getElementById("f_Telefon").value.trim(),
-    Mail: document.getElementById("f_Mail").value.trim(),
-    Konum_Lat_Lng: document.getElementById("f_Konum_Lat_Lng").value.trim(),
-    Resim_URL: document.getElementById("f_Resim_URL").value || "",
-    Kayit_Eden_Personel: document.getElementById("f_Kayit_Eden_Personel").value
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Firmalar", data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    sendWhatsApp(`🏢 YENİ FİRMA KAYDI\nİşletme: ${data.Isletme_Adi}\nAdres: ${data.Adres}\nTel: ${data.Telefon}\nKonum: https://maps.google.com/?q=${data.Konum_Lat_Lng}\nPersonel: ${data.Kayit_Eden_Personel}`);
-    renderFirmalar(document.getElementById("moduleContainer"));
-  }
-}
-
-/* 1.a GÜNLÜK LOG */
-function renderGunlukLog(container) {
-  const rows = (db.Gunluk_Log && db.Gunluk_Log.rows) || [];
-  const olayTurleri = getOptions("Olay_Turu");
-  const personeller = getPersonelOptions();
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">📋 Günlük Olay Logu Kaydı</h2>
-        <div class="flex gap-2">
-          <button onclick="pdfGunlukLog()" class="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl font-semibold">📄 PDF Çıktısı</button>
-          <button onclick="mailGunlukLog()" class="bg-blue-600 text-white text-xs px-3 py-2 rounded-xl font-semibold">✉️ Mail Gönder</button>
-        </div>
-      </div>
-      <form onsubmit="submitGunlukLog(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-        <div>
-          <label class="font-bold text-xs text-slate-700">OLAY TÜRÜ *</label>
-          <select id="gl_Olay_Turu" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${olayTurleri.map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join("")}</select>
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">OLAY YERİ ADI *</label>
-          <input type="text" id="gl_Olay_Yeri_Adi" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="font-bold text-xs text-slate-700">OLAY YERİ ADRESİ</label>
-          <input type="text" id="gl_Olay_Yeri_Adresi" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">ÇIKIŞ SAATİ</label>
-          <input type="time" id="gl_Cikis_Saati" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">DÖNÜŞ SAATİ</label>
-          <input type="time" id="gl_Donus_Saati" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">GÖREVLİ PERSONELLER (Çoklu Seçim İçin Ctrl/Cmd)</label>
-          <select id="gl_Gorevli_Personeller" multiple class="w-full border border-slate-300 rounded-xl p-2 mt-1 h-24 bg-white">${personeller.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join("")}</select>
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">KAYIT YAPAN PERSONEL *</label>
-          <select id="gl_Kayit_Yapan_Personel" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${personeller.map(p => `<option value="${escHtml(p)}" ${p === currentUser.adSoyad ? "selected" : ""}>${escHtml(p)}</option>`).join("")}</select>
-        </div>
-        <div class="md:col-span-2">
-          <label class="font-bold text-xs text-slate-700">KISA AÇIKLAMA / RAPOR</label>
-          <textarea id="gl_Kisa_Aciklama_Rapor" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1"></textarea>
-        </div>
-        <div class="md:col-span-2">
-          <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Kaydet ve WhatsApp'a Gönder</button>
-        </div>
-      </form>
-    </div>
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-      <table class="w-full text-xs text-left border-collapse">
-        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">ID</th><th class="p-2.5">Tarih/Saat</th><th class="p-2.5">Olay Türü</th><th class="p-2.5">Olay Yeri</th><th class="p-2.5">Çıkış-Dönüş</th><th class="p-2.5">Görevliler</th><th class="p-2.5">Rapor</th><th class="p-2.5">İşlem</th></tr></thead>
-        <tbody>
-          ${rows.map(r => {
-            const k = registerRow("Gunluk_Log", r);
-            return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-              <td class="p-2.5 font-mono">${escHtml(r.ID)}</td><td class="p-2.5">${formatReadableDate(r.Tarih_Saat)}</td><td class="p-2.5 font-bold">${escHtml(r.Olay_Turu)}</td><td class="p-2.5">${escHtml(r.Olay_Yeri_Adi)}</td>
-              <td class="p-2.5">${escHtml(r.Cikis_Saati || "")} - ${escHtml(r.Donus_Saati || "")}</td><td class="p-2.5">${escHtml(r.Gorevli_Personeller)}</td><td class="p-2.5">${escHtml(r.Kisa_Aciklama_Rapor)}</td>
-              <td class="p-2.5">${renderActionButtons(k, r.Olay_Yeri_Adi || "Log Kaydı")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-async function submitGunlukLog(e) {
-  e.preventDefault();
-  const sel = Array.from(document.getElementById("gl_Gorevli_Personeller").selectedOptions).map(o => o.value).join(", ");
-  const data = {
-    ID: nextId("Gunluk_Log", "LOG"),
-    Tarih_Saat: nowStr(),
-    Olay_Turu: document.getElementById("gl_Olay_Turu").value,
-    Olay_Yeri_Adi: document.getElementById("gl_Olay_Yeri_Adi").value.trim(),
-    Olay_Yeri_Adresi: document.getElementById("gl_Olay_Yeri_Adresi").value.trim(),
-    Cikis_Saati: document.getElementById("gl_Cikis_Saati").value,
-    Donus_Saati: document.getElementById("gl_Donus_Saati").value,
-    Gorevli_Personeller: sel,
-    Kisa_Aciklama_Rapor: document.getElementById("gl_Kisa_Aciklama_Rapor").value.trim(),
-    Kayit_Yapan_Personel: document.getElementById("gl_Kayit_Yapan_Personel").value
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Gunluk_Log", data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    sendWhatsApp(`📋 GÜNLÜK OLAY LOGU\nTür: ${data.Olay_Turu}\nYer: ${data.Olay_Yeri_Adi}\nÇıkış/Dönüş: ${data.Cikis_Saati}-${data.Donus_Saati}\nGörevliler: ${data.Gorevli_Personeller}\nRapor: ${data.Kisa_Aciklama_Rapor}`);
-    renderGunlukLog(document.getElementById("moduleContainer"));
-  }
-}
-
-function pdfGunlukLog() {
-  const rows = (db.Gunluk_Log && db.Gunluk_Log.rows) || [];
-  exportTablePDF("Gunluk Olay Logu", ["ID","Tarih/Saat","Tur","Yer","Cikis","Donus","Gorevliler","Rapor"], rows.map(r => [r.ID,r.Tarih_Saat,r.Olay_Turu,r.Olay_Yeri_Adi,r.Cikis_Saati,r.Donus_Saati,r.Gorevli_Personeller,r.Kisa_Aciklama_Rapor]));
-}
-
-function mailGunlukLog() {
-  const rows = (db.Gunluk_Log && db.Gunluk_Log.rows) || [];
-  const body = rows.map(r => `${r.ID} | ${formatReadableDate(r.Tarih_Saat)} | ${r.Olay_Turu} | ${r.Olay_Yeri_Adi} | ${r.Kisa_Aciklama_Rapor}`).join("\n");
-  sendEmailReport("MRTORTC İtfaiye - Günlük Log Raporu", body);
-}
-
-/* 2. ARAÇ ARIZALARI */
-function renderAracArizalari(container) {
-  const rows = (db.Arac_Arizalari && db.Arac_Arizalari.rows) || [];
-  const plakalar = getOptions("Plaka");
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">🚛 Araç Arızaları Takibi</h2>
-        <div class="flex gap-2">
-          <button onclick="exportTablePDF('Arac Arizalari', ['ID','Plaka','Ariza Tarih/Saat','Ariza','Durum','Onarim Tarih/Saat','Yetkili'], ((db.Arac_Arizalari&&db.Arac_Arizalari.rows)||[]).map(r=>[r.ID,r.Plaka,r.Ariza_Tarih_Saat,r.Ariza_Aciklamasi,r.Durum,r.Onarim_Tarih_Saat,r.Onaran_Yetkili]))" class="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl font-semibold">📄 PDF Çıktısı</button>
-          <button onclick="sendEmailReport('Araç Arıza Raporu', ((db.Arac_Arizalari&&db.Arac_Arizalari.rows)||[]).map(r=>r.Plaka+' - '+r.Ariza_Aciklamasi+' ('+r.Durum+')').join('\n'))" class="bg-blue-600 text-white text-xs px-3 py-2 rounded-xl font-semibold">✉️ Mail Gönder</button>
-        </div>
-      </div>
-      <form onsubmit="submitAracAriza(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-        <div>
-          <label class="font-bold text-xs text-slate-700">PLAKA *</label>
-          <select id="aa_Plaka" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${plakalar.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join("")}</select>
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">DURUM *</label>
-          <select id="aa_Durum" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">
-            <option value="İşlem Tamamlandı">İşlem Tamamlandı (Yeşil)</option>
-            <option value="Devam Ediyor">Devam Ediyor (Turuncu)</option>
-            <option value="Gayrifaal">Gayrifaal (Kırmızı)</option>
-          </select>
-        </div>
-        <div class="md:col-span-2">
-          <label class="font-bold text-xs text-slate-700">ARIZA AÇIKLAMASI *</label>
-          <input type="text" id="aa_Ariza_Aciklamasi" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">ONARIM TARİHİ VE SAATİ (Manuel)</label>
-          <input type="datetime-local" id="aa_Onarim_Tarih_Saat" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">ONARAN YETKİLİ</label>
-          <input type="text" id="aa_Onaran_Yetkili" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" />
-        </div>
-        <div class="md:col-span-2">
-          <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Kaydet ve WhatsApp'a Gönder</button>
-        </div>
-      </form>
-    </div>
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-      <table class="w-full text-xs text-left border-collapse">
-        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">ID</th><th class="p-2.5">Plaka</th><th class="p-2.5">Arıza Tarih/Saat</th><th class="p-2.5">Açıklama</th><th class="p-2.5">Durum</th><th class="p-2.5">Onarım</th><th class="p-2.5">Yetkili</th><th class="p-2.5">İşlem</th></tr></thead>
-        <tbody>
-          ${rows.map(r => {
-            const k = registerRow("Arac_Arizalari", r);
-            const cls = r.Durum === "İşlem Tamamlandı" ? "badge-yesil" : (r.Durum === "Devam Ediyor" ? "badge-turuncu" : "badge-kirmizi");
-            return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-              <td class="p-2.5 font-mono">${escHtml(r.ID)}</td><td class="p-2.5 font-bold">${escHtml(r.Plaka)}</td><td class="p-2.5">${formatReadableDate(r.Ariza_Tarih_Saat)}</td><td class="p-2.5">${escHtml(r.Ariza_Aciklamasi)}</td>
-              <td class="p-2.5"><span class="${cls}">${escHtml(r.Durum)}</span></td><td class="p-2.5">${formatReadableDate(r.Onarim_Tarih_Saat)}</td><td class="p-2.5">${escHtml(r.Onaran_Yetkili || "-")}</td>
-              <td class="p-2.5">${renderActionButtons(k, (r.Plaka || "") + " Arıza")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-async function submitAracAriza(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Arac_Arizalari", "ARZ"),
-    Plaka: document.getElementById("aa_Plaka").value,
-    Ariza_Tarih_Saat: nowStr(),
-    Ariza_Aciklamasi: document.getElementById("aa_Ariza_Aciklamasi").value.trim(),
-    Durum: document.getElementById("aa_Durum").value,
-    Onarim_Tarih_Saat: formatReadableDate(document.getElementById("aa_Onarim_Tarih_Saat").value),
-    Onaran_Yetkili: document.getElementById("aa_Onaran_Yetkili").value.trim()
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Arac_Arizalari", data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    sendWhatsApp(`🚛 ARAÇ ARIZA BİLDİRİMİ\nPlaka: ${data.Plaka}\nDurum: ${data.Durum}\nArıza: ${data.Ariza_Aciklamasi}\nTarih: ${data.Ariza_Tarih_Saat}`);
-    renderAracArizalari(document.getElementById("moduleContainer"));
-  }
-}
-
-/* 3. YSC CİHAZLARI */
-function renderYSC(container) {
-  const rows = (db.YSC_Cihazlari && db.YSC_Cihazlari.rows) || [];
-  const personeller = getPersonelOptions();
-  const pins = rows.map(r => ({
-    coord: r.Konum_Lat_Lng,
-    color: trLower(r.Durum) === "gayrifaal" ? "#dc2626" : "#16a34a",
-    popup: `<strong>🧯 ${escHtml(r.ID)} - ${escHtml(r.Birim || "")}</strong><br/>${escHtml(r.Tur || "")} ${escHtml(r.KG || "")}<br/>Durum: <b>${escHtml(r.Durum || "-")}</b>`
-  }));
-
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">🧯 YSC Cihazları Kontrol Formu</h2>
-        <div class="flex gap-2">
-          <button onclick="exportTablePDF('YSC Cihazlari', ['ID','Birim','Adres','Tur','KG','Durum','Tarih','Personel'], ((db.YSC_Cihazlari&&db.YSC_Cihazlari.rows)||[]).map(r=>[r.ID,r.Birim,r.YSC_Adresi,r.Tur,r.KG,r.Durum,r.Tarih,r.Personel]))" class="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl font-semibold">📄 PDF Çıktısı</button>
-          <button onclick="sendEmailReport('YSC Kontrol Raporu', ((db.YSC_Cihazlari&&db.YSC_Cihazlari.rows)||[]).map(r=>r.ID+' | '+r.Birim+' | '+r.Durum).join('\n'))" class="bg-blue-600 text-white text-xs px-3 py-2 rounded-xl font-semibold">✉️ Mail Gönder</button>
-        </div>
-      </div>
-      <form onsubmit="submitYSC(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-        <div><label class="font-bold text-xs text-slate-700">BİRİM *</label><select id="y_Birim" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("Birim").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">YSC ADRESİ</label><input type="text" id="y_YSC_Adresi" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">TÜR *</label><select id="y_Tur" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("YSC_Tur").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">KG *</label><select id="y_KG" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("YSC_KG").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">DURUM *</label><select id="y_Durum" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("YSC_Durum").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">PERSONEL *</label><select id="y_Personel" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${personeller.map(v=>`<option value="${escHtml(v)}" ${v === currentUser.adSoyad ? "selected" : ""}>${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">TARİH</label><input type="date" id="y_Tarih" value="${new Date().toISOString().slice(0,10)}" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div class="md:col-span-2"><label class="font-bold text-xs text-slate-700">AÇIKLAMA</label><input type="text" id="y_Aciklama" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div class="md:col-span-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <label class="font-bold text-xs text-slate-700">KONUM (Otomatik Çekim + Manuel Pin)</label>
-            <button type="button" onclick="triggerAutoLocation('y_Konum_Lat_Lng', 'map_YSC')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">📍 Konumumu Otomatik Çek</button>
-          </div>
-          <input type="text" id="y_Konum_Lat_Lng" class="w-full border border-slate-300 rounded-xl p-2 mt-1 mb-2 font-mono text-xs bg-slate-50" />
-          <div id="map_YSC" class="map-box"></div>
-        </div>
-        <div class="md:col-span-3"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Kaydet (Gayrifaal İse WhatsApp Gönderir)</button></div>
-      </form>
-    </div>
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-      <table class="w-full text-xs text-left border-collapse">
-        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">ID</th><th class="p-2.5">Birim</th><th class="p-2.5">Adres</th><th class="p-2.5">Tür/KG</th><th class="p-2.5">Durum</th><th class="p-2.5">Tarih</th><th class="p-2.5">Personel</th><th class="p-2.5">İşlem</th></tr></thead>
-        <tbody>
-          ${rows.map(r => {
-            const k = registerRow("YSC_Cihazlari", r);
-            return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-              <td class="p-2.5 font-mono">${escHtml(r.ID)}</td><td class="p-2.5">${escHtml(r.Birim)}</td><td class="p-2.5">${escHtml(r.YSC_Adresi)}</td><td class="p-2.5">${escHtml(r.Tur)} (${escHtml(r.KG)})</td>
-              <td class="p-2.5 font-bold ${r.Durum==='Gayrifaal'?'text-red-600':'text-emerald-700'}">${escHtml(r.Durum)}</td><td class="p-2.5">${formatReadableDate(r.Tarih)}</td><td class="p-2.5">${escHtml(r.Personel)}</td>
-              <td class="p-2.5">${renderActionButtons(k, (r.ID || "") + " YSC")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-  initLocationMap("map_YSC", "y_Konum_Lat_Lng", pins);
-}
-
-async function submitYSC(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("YSC_Cihazlari", "YSC"),
-    Birim: document.getElementById("y_Birim").value,
-    YSC_Adresi: document.getElementById("y_YSC_Adresi").value.trim(),
-    Tur: document.getElementById("y_Tur").value,
-    KG: document.getElementById("y_KG").value,
-    Durum: document.getElementById("y_Durum").value,
-    Aciklama: document.getElementById("y_Aciklama").value.trim(),
-    Tarih: formatReadableDate(document.getElementById("y_Tarih").value),
-    Konum_Lat_Lng: document.getElementById("y_Konum_Lat_Lng").value,
-    Personel: document.getElementById("y_Personel").value
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "YSC_Cihazlari", data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    if (trLower(data.Durum) === "gayrifaal") {
-      sendWhatsApp(`🧯 GAYRİFAAL YSC BİLDİRİMİ\nBirim: ${data.Birim}\nAdres: ${data.YSC_Adresi}\nTür/KG: ${data.Tur} - ${data.KG}\nAçıklama: ${data.Aciklama}\nKonum: https://maps.google.com/?q=${data.Konum_Lat_Lng}`);
+    function getAllowedSheets() {
+      if (!currentUser) return [];
+      if (String(currentUser.Rol || "").toLowerCase() === "admin") return SHEET_LIST;
+      const raw = String(currentUser.Izinli_Sekmeler || "").trim();
+      if (!raw || raw.toUpperCase() === "TUMU") return SHEET_LIST;
+      const parsed = raw.split(",").map(s => s.trim()).filter(Boolean);
+      return parsed.length ? parsed.filter(s => SHEET_LIST.includes(s)) : SHEET_LIST;
     }
-    renderYSC(document.getElementById("moduleContainer"));
-  }
-}
 
-/* 4. HİDRANTLAR */
-function renderHidrantlar(container) {
-  const rows = ((db.Hidrantlar && db.Hidrantlar.rows) || []).slice().sort((a,b) => String(a.Bolge).localeCompare(String(b.Bolge)));
-  const personeller = getPersonelOptions();
-  const pins = rows.map(r => ({
-    coord: r.Konum_Lat_Lng,
-    color: trLower(r.Durumu) === "gayrifaal" ? "#dc2626" : "#0284c7",
-    popup: `<strong>🚰 ${escHtml(r.Nokta_Adi || r.ID)}</strong> (${escHtml(r.Bolge || "")})<br/>Durum: <b>${escHtml(r.Durumu || "-")}</b><br/>Basınç: ${escHtml(r.Basinc_Debi || "-")}`
-  }));
+    function renderTabs() {
+      const allowed = getAllowedSheets();
+      if (!allowed.includes(activeSheet)) {
+        activeSheet = allowed[0] || "Firmalar";
+      }
 
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">🚰 Hidrant Takip ve Kontrol Sistemi</h2>
-        <div class="flex flex-wrap gap-2">
-          <button onclick="findNearestHydrants()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-xl font-semibold">📍 En Yakın 5 Hidrantı Bul</button>
-          <button onclick="exportTablePDF('Hidrant Listesi', ['ID','Bolge','Nokta','Tur','Durum','Basinc','Son Kontrol'], ((db.Hidrantlar&&db.Hidrantlar.rows)||[]).map(r=>[r.ID,r.Bolge,r.Nokta_Adi,r.Tesis_Turu,r.Durumu,r.Basinc_Debi,r.Son_Kontrol_Tarihi]))" class="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl font-semibold">📄 PDF</button>
-          <button onclick="sendEmailReport('Hidrant Raporu', ((db.Hidrantlar&&db.Hidrantlar.rows)||[]).map(r=>r.Bolge+' | '+r.Nokta_Adi+' | '+r.Durumu).join('\n'))" class="bg-blue-600 text-white text-xs px-3 py-2 rounded-xl font-semibold">✉️ Mail</button>
-        </div>
-      </div>
-
-      <div id="nearestHydrantsBox" class="hidden mb-5 bg-emerald-50 border border-emerald-300 rounded-xl p-3.5"></div>
-
-      <form onsubmit="submitHidrant(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-        <div>
-          <label class="font-bold text-xs text-slate-700">BÖLGE SEÇİMİ *</label>
-          <select id="h_Bolge" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">
-            <option value="1. Bölge">1. Bölge</option>
-            <option value="2. Bölge">2. Bölge</option>
-            <option value="3. Bölge">3. Bölge</option>
-            <option value="4. Bölge">4. Bölge</option>
-            <option value="5. Bölge">5. Bölge</option>
-          </select>
-        </div>
-        <div><label class="font-bold text-xs text-slate-700">NOKTA ADI *</label><input type="text" id="h_Nokta_Adi" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">TESİS TÜRÜ *</label><select id="h_Tesis_Turu" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("Hidrant_Tesis_Turu").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">DURUMU *</label><select id="h_Durumu" required class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${getOptions("Hidrant_Durum").map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">BASINÇ / DEBİ</label><input type="text" id="h_Basinc_Debi" placeholder="Örn: 6 Bar" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">SON KONTROL TARİHİ</label><input type="date" id="h_Son_Kontrol_Tarihi" value="${new Date().toISOString().slice(0,10)}" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">SORUMLU PERSONEL *</label><select id="h_Sorumlu_Personel" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${personeller.map(v=>`<option value="${escHtml(v)}" ${v === currentUser.adSoyad ? "selected" : ""}>${escHtml(v)}</option>`).join("")}</select></div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">FOTOĞRAF (Dosya Yükle)</label>
-          <input type="file" id="h_FotoFile" accept="image/*" onchange="readImageAsDataUrl(this, 'h_Fotograf', 'h_FotoPrev')" class="w-full border border-slate-300 rounded-xl p-2 mt-1 text-xs bg-slate-50" />
-          <input type="hidden" id="h_Fotograf" />
-          <img id="h_FotoPrev" class="hidden mt-1 h-16 rounded-lg border object-cover" />
-        </div>
-        <div><label class="font-bold text-xs text-slate-700">AÇIKLAMA / MARKA</label><input type="text" id="h_Aciklama_Marka" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div class="md:col-span-3"><label class="font-bold text-xs text-slate-700">ADRES TARİFİ</label><input type="text" id="h_Adres_Tarifi" class="w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>
-        <div class="md:col-span-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <label class="font-bold text-xs text-slate-700">KONUM (Otomatik Çekim + Manuel Pin)</label>
-            <button type="button" onclick="triggerAutoLocation('h_Konum_Lat_Lng', 'map_Hidrant')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">📍 Konumumu Otomatik Çek</button>
-          </div>
-          <input type="text" id="h_Konum_Lat_Lng" class="w-full border border-slate-300 rounded-xl p-2 mt-1 mb-2 font-mono text-xs bg-slate-50" />
-          <div id="map_Hidrant" class="map-box"></div>
-        </div>
-        <div class="md:col-span-3"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Hidrant Kaydet (Gayrifaal İse WhatsApp Gönderir)</button></div>
-      </form>
-    </div>
-
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-      <h3 class="font-extrabold text-sm text-slate-900 mb-3">Bölgelere Göre Hidrant Tablosu (${rows.length})</h3>
-      <table class="w-full text-xs text-left border-collapse">
-        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">Bölge</th><th class="p-2.5">ID</th><th class="p-2.5">Nokta Adı</th><th class="p-2.5">Tesis Türü</th><th class="p-2.5">Durumu</th><th class="p-2.5">Basınç</th><th class="p-2.5">Foto</th><th class="p-2.5">Konum</th><th class="p-2.5">Sorumlu</th><th class="p-2.5">İşlem</th></tr></thead>
-        <tbody>
-          ${rows.map(r => {
-            const k = registerRow("Hidrantlar", r);
-            return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-              <td class="p-2.5 font-bold text-red-600">${escHtml(r.Bolge)}</td><td class="p-2.5 font-mono">${escHtml(r.ID)}</td><td class="p-2.5 font-semibold">${escHtml(r.Nokta_Adi)}</td><td class="p-2.5">${escHtml(r.Tesis_Turu)}</td>
-              <td class="p-2.5 font-bold ${r.Durumu==='Gayrifaal'?'text-red-600':'text-emerald-700'}">${escHtml(r.Durumu)}</td><td class="p-2.5">${escHtml(r.Basinc_Debi || "-")}</td>
-              <td class="p-2.5">${r.Fotograf ? `<img src="${escHtml(r.Fotograf)}" class="h-10 w-10 object-cover rounded-lg border" />` : "-"}</td>
-              <td class="p-2.5"><a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.Konum_Lat_Lng || "")}" class="text-blue-600 underline font-semibold">🧭 Konuma Git</a></td>
-              <td class="p-2.5">${escHtml(r.Sorumlu_Personel)}</td>
-              <td class="p-2.5">${renderActionButtons(k, r.Nokta_Adi || "Hidrant")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-  initLocationMap("map_Hidrant", "h_Konum_Lat_Lng", pins);
-}
-
-function findNearestHydrants() {
-  const rows = (db.Hidrantlar && db.Hidrantlar.rows) || [];
-  const box = document.getElementById("nearestHydrantsBox");
-  box.classList.remove("hidden");
-  if (!navigator.geolocation) { box.innerHTML = "Konum servisi desteklenmiyor."; return; }
-  box.innerHTML = `<div class="text-xs font-semibold text-emerald-900">⏳ GPS konumunuz alınıyor...</div>`;
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      const uLat = pos.coords.latitude, uLng = pos.coords.longitude;
-      const withDist = rows.map(r => {
-        const parts = String(r.Konum_Lat_Lng || "").split(",").map(Number);
-        if (parts.length !== 2 || isNaN(parts[0])) return { ...r, dist: 999999 };
-        const d = haversineKm(uLat, uLng, parts[0], parts[1]);
-        return { ...r, dist: d };
-      }).filter(r => r.dist < 999999).sort((a,b) => a.dist - b.dist).slice(0, 5);
-
-      box.innerHTML = `<div class="font-bold text-xs text-emerald-900 mb-2">📍 Bulunduğunuz Konuma En Yakın 5 Hidrant:</div>` +
-        (withDist.length === 0 ? `<div class="text-xs">Koordinatlı hidrant bulunamadı.</div>` :
-        withDist.map((h, i) => `<div class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-emerald-200 mb-1.5 text-xs">
-          <span><strong>${i+1}. ${escHtml(h.Nokta_Adi)}</strong> (${escHtml(h.Bolge)} - ${escHtml(h.Durumu)}) — <b>${(h.dist*1000).toFixed(0)} m</b></span>
-          <a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.Konum_Lat_Lng || "")}" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold">Konuma Git</a>
-        </div>`).join(""));
-    },
-    err => {
-      box.innerHTML = `<div class="text-xs text-red-700 font-semibold">⚠️ Konum alınamadı: ${escHtml(err.message)}.</div>`;
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-function haversineKm(lat1, lon1, lat2, lon2) {
-  const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-}
-
-async function submitHidrant(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Hidrantlar", "HDR"),
-    Bolge: document.getElementById("h_Bolge").value,
-    Nokta_Adi: document.getElementById("h_Nokta_Adi").value.trim(),
-    Tesis_Turu: document.getElementById("h_Tesis_Turu").value,
-    Durumu: document.getElementById("h_Durumu").value,
-    Konum_Lat_Lng: document.getElementById("h_Konum_Lat_Lng").value,
-    Adres_Tarifi: document.getElementById("h_Adres_Tarifi").value.trim(),
-    Basinc_Debi: document.getElementById("h_Basinc_Debi").value.trim(),
-    Son_Kontrol_Tarihi: formatReadableDate(document.getElementById("h_Son_Kontrol_Tarihi").value),
-    Sorumlu_Personel: document.getElementById("h_Sorumlu_Personel").value,
-    Fotograf: document.getElementById("h_Fotograf").value || "",
-    Aciklama_Marka: document.getElementById("h_Aciklama_Marka").value.trim()
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Hidrantlar", data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    if (trLower(data.Durumu) === "gayrifaal") {
-      sendWhatsApp(`🚰 GAYRİFAAL HİDRANT BİLDİRİMİ\nBölge: ${data.Bolge}\nNokta: ${data.Nokta_Adi}\nAdres: ${data.Adres_Tarifi}\nKonum: https://maps.google.com/?q=${data.Konum_Lat_Lng}`);
+      const tabsEl = document.getElementById("sheetTabs");
+      tabsEl.innerHTML = "";
+      allowed.forEach(sheetName => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn" + (sheetName === activeSheet ? " active" : "");
+        btn.textContent = sheetName;
+        btn.onclick = () => {
+          activeSheet = sheetName;
+          renderTabs();
+          loadSheet(activeSheet, true);
+        };
+        tabsEl.appendChild(btn);
+      });
     }
-    renderHidrantlar(document.getElementById("moduleContainer"));
-  }
-}
 
-/* 5. PERSONEL BİLGİLERİ VE YETKİLENDİRME */
-function renderPersoneller(container) {
-  const rows = (db.Personeller && db.Personeller.rows) || [];
-  const isAdmin = isAdminUser();
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">👮 Personel Bilgileri ve Silme / Düzenleme Yetkileri</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Admin, her personel için ayrı ayrı Düzenleme ve Kalıcı Silme yetkisi tanımlayabilir.</p>
-        </div>
-      </div>
+    async function loadSheet(sheetName, showFeedback = false) {
+      const syncStatus = document.getElementById("syncStatus");
+      if (showFeedback) {
+        syncStatus.className = "status-msg";
+        syncStatus.textContent = `${sheetName} sekmesi Google Sheet'ten okunuyor...`;
+      }
 
-      ${isAdmin ? `
-      <form onsubmit="submitPersonel(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-sm mb-5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-        <div><label class="font-bold text-xs text-slate-700">11 HANELİ T.C. *</label><input type="text" id="p_TC" maxlength="11" required class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div><label class="font-bold text-xs text-slate-700">AD SOYAD *</label><input type="text" id="p_Ad" required class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div><label class="font-bold text-xs text-slate-700">GÖREV / UNVAN</label><input type="text" id="p_Gorev" value="İtfaiye Eri" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div><label class="font-bold text-xs text-slate-700">ROL</label><select id="p_Rol" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white"><option value="Personel">Personel</option><option value="Alt Admin">Alt Admin</option><option value="Admin">Admin</option></select></div>
-        <div class="md:col-span-2"><label class="font-bold text-xs text-slate-700">GÖREBİLECEĞİ SEKMELER (Virgülle ayırın veya TUMU yazın)</label><input type="text" id="p_Izin" value="Firmalar,Gunluk_Log,Arac_Arizalari,YSC_Cihazlari,Hidrantlar,Duyurular,Egitim,Sunumlar,Ekipmanlar" class="w-full border border-slate-300 rounded-xl p-2 mt-1 text-xs bg-white" /></div>
-        <div class="md:col-span-3 flex flex-wrap items-center gap-6 bg-white p-3 rounded-xl border border-slate-200">
-          <span class="text-xs font-extrabold text-slate-700">İŞLEM YETKİLERİ:</span>
-          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input type="checkbox" id="p_Yetki_Duzenle" class="w-4 h-4 accent-blue-600" /> ✏️ Kayıtları Düzenleyebilir
-          </label>
-          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input type="checkbox" id="p_Yetki_Sil" class="w-4 h-4 accent-red-600" /> 🗑️ Kayıtları Kalıcı Silebilir
-          </label>
-        </div>
-        <div class="md:col-span-3"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">➕ Personel Tanımla</button></div>
-      </form>` : `<p class="text-xs text-slate-500 mb-3">Personel ekleme ve yetki düzenleme yalnızca Admin tarafından yapılabilir.</p>`}
+      const rows = await PortalAPI.getRows(sheetName);
+      currentRows = rows;
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">ID</th>${isAdmin?'<th class="p-2.5">T.C.</th>':''}<th class="p-2.5">Ad Soyad</th><th class="p-2.5">Görev</th><th class="p-2.5">Rol</th><th class="p-2.5">İşlem Yetkileri</th><th class="p-2.5">Durum</th>${isAdmin?'<th class="p-2.5">İşlem</th>':''}</tr></thead>
-          <tbody>
-            ${rows.map(r => {
-              const k = registerRow("Personeller", r);
-              const perms = String(r.Yetkiler || "YOK").toUpperCase();
-              const permBadges = r.Rol === "Admin"
-                ? `<span class="badge-yesil">Tam Admin Yetkisi</span>`
-                : [
-                    perms.includes("DUZENLE") ? `<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">✏️ Düzenle</span>` : "",
-                    perms.includes("SIL") ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold text-[10px]">🗑️ Sil</span>` : "",
-                    (!perms.includes("DUZENLE") && !perms.includes("SIL")) ? `<span class="text-slate-400">Sadece Veri Girişi</span>` : ""
-                  ].filter(Boolean).join(" ");
-              return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-                <td class="p-2.5 font-mono">${escHtml(r.ID)}</td>
-                ${isAdmin?`<td class="p-2.5 font-mono">${escHtml(r.TC_Kimlik)}</td>`:''}
-                <td class="p-2.5 font-bold text-slate-900">${escHtml(r.Ad_Soyad)}</td>
-                <td class="p-2.5">${escHtml(r.Gorev_Unvan)}</td>
-                <td class="p-2.5">${escHtml(r.Rol)}</td>
-                <td class="p-2.5">${permBadges}</td>
-                <td class="p-2.5">${escHtml(r.Durum)}</td>
-                ${isAdmin?`<td class="p-2.5">${renderActionButtons(k, r.Ad_Soyad || "Personel")}</td>`:''}
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
+      const headerSet = new Set();
+      rows.forEach(r => {
+        Object.keys(r).forEach(k => {
+          if (k !== "_rowIndex") headerSet.add(k);
+        });
+      });
 
-async function submitPersonel(e) {
-  e.preventDefault();
-  const tc = document.getElementById("p_TC").value.trim();
-  if (!/^\d{11}$/.test(tc)) return alert("T.C. Kimlik Numarası 11 haneli rakam olmalıdır!");
-  const yArr = [];
-  if (document.getElementById("p_Yetki_Duzenle").checked) yArr.push("DUZENLE");
-  if (document.getElementById("p_Yetki_Sil").checked) yArr.push("SIL");
+      // Satır boşsa mevcut başlıkları korumak için varsayılan sütunları kullan
+      if (headerSet.size === 0) {
+        headerSet.add("ID");
+        headerSet.add("Ad");
+        headerSet.add("Aciklama");
+        headerSet.add("Durum");
+      }
 
-  const data = {
-    ID: nextId("Personeller", "P"),
-    TC_Kimlik: tc,
-    Ad_Soyad: document.getElementById("p_Ad").value.trim(),
-    Gorev_Unvan: document.getElementById("p_Gorev").value.trim(),
-    Rol: document.getElementById("p_Rol").value,
-    Izinli_Sekmeler: document.getElementById("p_Izin").value.trim(),
-    Durum: "Aktif",
-    Yetkiler: yArr.length > 0 ? yArr.join(",") : "YOK"
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Personeller", data });
-  if (res.status === "success") { db = res.data; renderPersoneller(document.getElementById("moduleContainer")); }
-}
+      currentHeaders = Array.from(headerSet);
+      document.getElementById("activeSheetTitle").textContent = sheetName;
+      document.getElementById("createSheetTitle").textContent = sheetName;
+      document.getElementById("rowCountBadge").textContent = `${rows.length} kayıt`;
 
-/* 6. DUYURULAR */
-function renderDuyurular(container) {
-  const rows = (db.Duyurular && db.Duyurular.rows) || [];
-  const isAdmin = isAdminUser();
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <h2 class="text-base font-extrabold text-slate-900 mb-3">📢 Duyurular</h2>
-      <input type="text" id="duyuruSearch" oninput="filterDuyurular()" placeholder="🔍 Duyuru başlığı ara..." class="w-full border border-slate-300 rounded-xl p-2.5 text-sm mb-4" />
-      ${isAdmin ? `
-      <form onsubmit="submitDuyuru(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm mb-5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-        <div><label class="font-bold text-xs text-slate-700">DUYURU BAŞLIĞI *</label><input type="text" id="d_Baslik" required class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div>
-          <label class="font-bold text-xs text-slate-700">FOTOĞRAF YÜKLE (Opsiyonel)</label>
-          <input type="file" id="d_ResimFile" accept="image/*" onchange="readImageAsDataUrl(this, 'd_Resim', 'd_ResimPrev')" class="w-full border border-slate-300 rounded-xl p-1.5 mt-1 text-xs bg-white" />
-          <input type="hidden" id="d_Resim" />
-          <img id="d_ResimPrev" class="hidden mt-1 h-16 rounded-lg border object-cover" />
-        </div>
-        <div class="md:col-span-2"><label class="font-bold text-xs text-slate-700">DUYURU MESAJI *</label><textarea id="d_Mesaj" required rows="3" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white"></textarea></div>
-        <div class="md:col-span-2"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2 rounded-xl shadow">📢 Duyuru Yayınla</button></div>
-      </form>` : ""}
-      <div id="duyuruList" class="space-y-3">
-        ${rows.slice().reverse().map(r => {
-          const k = registerRow("Duyurular", r);
-          return `
-          <div class="duyuru-card border border-slate-200 rounded-2xl p-4 bg-slate-50/70" data-title="${trLower(r.Baslik)}">
-            <div class="flex justify-between items-start gap-2">
-              <div>
-                <h3 class="font-extrabold text-sm text-slate-900">${escHtml(r.Baslik)}</h3>
-                <div class="text-[11px] text-slate-500 mt-0.5">${formatReadableDate(r.Tarih_Saat)} • Paylaşan: ${escHtml(r.Paylasan_Admin)}</div>
-              </div>
-              ${(isAdmin || canUserEdit() || canUserDeleteDirect()) ? renderActionButtons(k, r.Baslik || "Duyuru") : ""}
-            </div>
-            <p class="text-xs text-slate-700 mt-2.5 whitespace-pre-line leading-relaxed">${escHtml(r.Mesaj)}</p>
-            ${r.Resim_URL ? `<img src="${escHtml(r.Resim_URL)}" class="mt-3 max-h-60 rounded-xl border" />` : ""}
-          </div>`;
-        }).join("")}
-      </div>
-    </div>
-  `;
-}
+      buildCreateForm(currentHeaders);
+      renderTable(currentHeaders, rows);
 
-function filterDuyurular() {
-  const q = trLower(document.getElementById("duyuruSearch").value.trim());
-  document.querySelectorAll(".duyuru-card").forEach(el => {
-    el.style.display = el.dataset.title.includes(q) ? "block" : "none";
-  });
-}
+      if (showFeedback) {
+        syncStatus.className = "status-msg ok";
+        syncStatus.textContent = `Güncel (${new Date().toLocaleTimeString("tr-TR")})`;
+      }
+    }
 
-async function submitDuyuru(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Duyurular", "DUY"),
-    Tarih_Saat: nowStr(),
-    Baslik: document.getElementById("d_Baslik").value.trim(),
-    Mesaj: document.getElementById("d_Mesaj").value.trim(),
-    Paylasan_Admin: currentUser.adSoyad,
-    Resim_URL: document.getElementById("d_Resim").value || ""
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Duyurular", data });
-  if (res.status === "success") { db = res.data; renderDuyurular(document.getElementById("moduleContainer")); }
-}
+    function buildCreateForm(headers) {
+      const container = document.getElementById("dynamicCreateFields");
+      container.innerHTML = "";
 
-/* 7. EĞİTİM DUYURULARI */
-function renderEgitim(container) {
-  const rows = (db.Egitim && db.Egitim.rows) || [];
-  const maxSira = rows.reduce((m, r) => Math.max(m, Number(r.Sira_No) || 0), 0);
-  const nextSira = maxSira + 1;
-  const durumlar = getOptions("Egitim_Durum");
-  const personeller = getPersonelOptions();
+      headers.forEach(col => {
+        if (col === "Sifre" && String(currentUser?.Rol || "").toLowerCase() !== "admin") {
+          return;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "form-group";
 
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <h2 class="text-base font-extrabold text-slate-900 mb-3">🎓 Eğitim Planlama ve Duyuruları</h2>
-      <form onsubmit="submitEgitim(event, ${nextSira})" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mb-5">
-        <div><label class="font-bold text-xs text-slate-700">EĞİTİM SIRA NO (Otomatik)</label><input type="text" value="${nextSira}" readonly class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-slate-100 font-bold" /></div>
-        <div><label class="font-bold text-xs text-slate-700">EĞİTİM ADI *</label><input type="text" id="e_Adi" required class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">SÜRESİ *</label><input type="text" id="e_Suresi" placeholder="Örn: 2 Saat" required class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">DURUM *</label><select id="e_Durum" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white">${durumlar.map(d=>`<option value="${escHtml(d)}">${escHtml(d)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">EĞİTİMİ VEREN PERSONEL *</label><select id="e_Veren" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white">${personeller.map(p=>`<option value="${escHtml(p)}" ${p === currentUser.adSoyad ? "selected" : ""}>${escHtml(p)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">AÇIKLAMA</label><input type="text" id="e_Aciklama" class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div class="md:col-span-3"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">💾 Eğitim Ekle</button></div>
-      </form>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">Sıra No</th><th class="p-2.5">Eğitim Adı</th><th class="p-2.5">Süresi</th><th class="p-2.5">Durum</th><th class="p-2.5">Eğitmen</th><th class="p-2.5">Açıklama</th><th class="p-2.5">İşlem</th></tr></thead>
-          <tbody>
-            ${rows.map(r => {
-              const k = registerRow("Egitim", r);
-              return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-                <td class="p-2.5 font-bold">${escHtml(r.Sira_No)}</td><td class="p-2.5 font-semibold">${escHtml(r.Egitim_Adi)}</td><td class="p-2.5">${escHtml(r.Suresi)}</td><td class="p-2.5">${escHtml(r.Durum)}</td><td class="p-2.5">${escHtml(r.Egitimi_Veren_Personel)}</td><td class="p-2.5">${escHtml(r.Aciklama)}</td>
-                <td class="p-2.5">${renderActionButtons(k, r.Egitim_Adi || "Eğitim")}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
+        const lbl = document.createElement("label");
+        lbl.textContent = col === "ID" ? "ID (Boş bırakılırsa otomatik üretilir)" : col;
 
-async function submitEgitim(e, siraNo) {
-  e.preventDefault();
-  const data = {
-    ID: "EGT-" + siraNo,
-    Sira_No: siraNo,
-    Egitim_Adi: document.getElementById("e_Adi").value.trim(),
-    Suresi: document.getElementById("e_Suresi").value.trim(),
-    Durum: document.getElementById("e_Durum").value,
-    Aciklama: document.getElementById("e_Aciklama").value.trim(),
-    Egitimi_Veren_Personel: document.getElementById("e_Veren").value
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Egitim", data });
-  if (res.status === "success") { db = res.data; renderEgitim(document.getElementById("moduleContainer")); }
-}
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.dataset.field = col;
+        inp.placeholder = col;
 
-/* 8. SUNUMLAR */
-function renderSunumlar(container) {
-  const rows = (db.Sunumlar && db.Sunumlar.rows) || [];
-  const isAdmin = isAdminUser();
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5">
-      <h2 class="text-base font-extrabold text-slate-900 mb-3">📑 Eğitim Sunumları (Drive Bağlantıları)</h2>
-      ${isAdmin ? `
-      <form onsubmit="submitSunum(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-sm mb-5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-        <div><label class="font-bold text-xs text-slate-700">SUNUM BAŞLIĞI *</label><input type="text" id="s_Baslik" required class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div><label class="font-bold text-xs text-slate-700">SUNUM LİNKİ (Drive URL) *</label><input type="url" id="s_Link" required placeholder="https://drive.google.com/..." class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div><label class="font-bold text-xs text-slate-700">AÇIKLAMA</label><input type="text" id="s_Aciklama" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" /></div>
-        <div class="md:col-span-3"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2 rounded-xl shadow">➕ Sunum Linki Ekle</button></div>
-      </form>` : ""}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${rows.map(r => {
-          const k = registerRow("Sunumlar", r);
-          return `
-          <div class="border border-slate-200 rounded-2xl p-4 hover:border-red-400 transition flex justify-between items-center gap-2 bg-slate-50/70">
-            <div>
-              <a href="${escHtml(r.Drive_Link)}" target="_blank" class="font-bold text-red-600 hover:underline text-sm">📘 ${escHtml(r.Baslik)}</a>
-              <p class="text-xs text-slate-600 mt-1">${escHtml(r.Aciklama || "Sunumu açmak için başlığa tıklayın.")}</p>
-            </div>
-            ${(isAdmin || canUserEdit() || canUserDeleteDirect()) ? renderActionButtons(k, r.Baslik || "Sunum") : ""}
-          </div>`;
-        }).join("")}
-      </div>
-    </div>
-  `;
-}
+        wrap.appendChild(lbl);
+        wrap.appendChild(inp);
+        container.appendChild(wrap);
+      });
+    }
 
-async function submitSunum(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Sunumlar", "SNM"),
-    Baslik: document.getElementById("s_Baslik").value.trim(),
-    Drive_Link: document.getElementById("s_Link").value.trim(),
-    Aciklama: document.getElementById("s_Aciklama").value.trim(),
-    Eklenme_Tarihi: nowStr()
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Sunumlar", data });
-  if (res.status === "success") { db = res.data; renderSunumlar(document.getElementById("moduleContainer")); }
-}
+    document.getElementById("addRecordBtn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("createStatus");
+      statusEl.className = "status-msg";
+      statusEl.textContent = "Google Sheet'e kaydediliyor...";
 
-/* 9. EKİPMANLAR & DEPO STOK */
-function renderEkipmanlar(container) {
-  const rows = (db.Ekipmanlar && db.Ekipmanlar.rows) || [];
-  const plakalar = ["Depo Stok", ...getOptions("Plaka")];
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <h2 class="text-base font-extrabold text-slate-900 mb-3">🧰 Araç Ekipman Listesi & Depo Stok</h2>
-      <form onsubmit="submitEkipman(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-sm mb-5">
-        <div><label class="font-bold text-xs text-slate-700">MALZEME / EKİPMAN ADI *</label><input type="text" id="ek_Adi" required class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">ARAÇ PLAKASI / DEPO</label><select id="ek_Plaka" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white">${plakalar.map(p=>`<option value="${escHtml(p)}">${escHtml(p)}</option>`).join("")}</select></div>
-        <div><label class="font-bold text-xs text-slate-700">YERİ (Dolap / Raf / Bölme)</label><input type="text" id="ek_Yeri" class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div><label class="font-bold text-xs text-slate-700">KAÇ ADET *</label><input type="number" id="ek_Adet" required min="1" value="1" class="w-full border border-slate-300 rounded-xl p-2 mt-1" /></div>
-        <div class="md:col-span-4"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2 rounded-xl shadow">💾 Ekipman / Stok Kaydet</button></div>
-      </form>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">ID</th><th class="p-2.5">Malzeme</th><th class="p-2.5">Araç Plakası</th><th class="p-2.5">Yeri</th><th class="p-2.5">Adet</th><th class="p-2.5">Ekleyen</th><th class="p-2.5">Kayıt Tarihi</th><th class="p-2.5">Değiştirilme</th><th class="p-2.5">İşlem</th></tr></thead>
-          <tbody>
-            ${rows.map(r => {
-              const k = registerRow("Ekipmanlar", r);
-              return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-                <td class="p-2.5 font-mono">${escHtml(r.ID)}</td><td class="p-2.5 font-bold">${escHtml(r.Malzeme_Adi)}</td><td class="p-2.5">${escHtml(r.Arac_Plakasi)}</td><td class="p-2.5">${escHtml(r.Yeri)}</td><td class="p-2.5 font-bold">${escHtml(r.Adet)}</td>
-                <td class="p-2.5">${escHtml(r.Ekleyen_Personel)}</td><td class="p-2.5">${formatReadableDate(r.Kayit_Tarihi)}</td><td class="p-2.5">${formatReadableDate(r.Degistirilme_Tarihi)}</td>
-                <td class="p-2.5">${renderActionButtons(k, r.Malzeme_Adi || "Ekipman")}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
+      const record = {};
+      document.querySelectorAll("#dynamicCreateFields input[data-field]").forEach(inp => {
+        record[inp.dataset.field] = inp.value.trim();
+      });
 
-async function submitEkipman(e) {
-  e.preventDefault();
-  const data = {
-    ID: nextId("Ekipmanlar", "EKP"),
-    Malzeme_Adi: document.getElementById("ek_Adi").value.trim(),
-    Arac_Plakasi: document.getElementById("ek_Plaka").value,
-    Yeri: document.getElementById("ek_Yeri").value.trim(),
-    Adet: document.getElementById("ek_Adet").value,
-    Ekleyen_Personel: currentUser.adSoyad,
-    Kayit_Tarihi: nowStr(),
-    Degistirilme_Tarihi: "-"
-  };
-  const res = await apiCall({ action: "addRow", sheetName: "Ekipmanlar", data });
-  if (res.status === "success") { db = res.data; renderEkipmanlar(document.getElementById("moduleContainer")); }
-}
+      try {
+        await PortalAPI.createRow(activeSheet, record);
+        document.querySelectorAll("#dynamicCreateFields input[data-field]").forEach(inp => {
+          inp.value = "";
+        });
+        statusEl.className = "status-msg ok";
+        statusEl.textContent = "Kayıt Google Sheet'e eklendi.";
+        await loadSheet(activeSheet, false);
+      } catch (err) {
+        statusEl.className = "status-msg error";
+        statusEl.textContent = err.message;
+      }
+    });
 
-/* 10. ADMIN YÖNETİM PANELİ (SOL SEKME OLUŞTURMA / DÜZENLEME / SİLME & LİSTE YÖNETİMİ) */
-let tabBuilderFields = [
-  { name: "Tarih", type: "date", options: "" },
-  { name: "Baslik", type: "text", options: "" },
-  { name: "Durum", type: "select", options: "Uygun,Uygun Değil,Kontrol Bekliyor" },
-  { name: "Aciklama", type: "textarea", options: "" }
-];
+    function renderTable(headers, rows) {
+      const thead = document.getElementById("tableHead");
+      const tbody = document.getElementById("tableBody");
 
-function renderAdminPanel(container) {
-  const talepler = (db.Silme_Talepleri && db.Silme_Talepleri.rows) || [];
-  const customTabs = getCustomTabsMeta();
+      const headCells = headers.map(h => `<th>${escapeHtml(h)}</th>`).join("");
+      thead.innerHTML = `<tr>${headCells}<th>İşlem</th></tr>`;
 
-  container.innerHTML = `
-    <div class="space-y-6">
-      <!-- 1. SOL MENÜ SEKME OLUŞTURMA / DÜZENLEME / ALAN TİPİ BELİRLEME -->
-      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
-          <div>
-            <h2 class="text-base font-extrabold text-slate-900">🗂️ Sol Menü Sekme Oluşturma, Düzenleme ve Alan İçeriği Yönetimi</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Yeni sekme ekleyebilir, alanların veri türünü (Metin, Tarih, Açılır Liste, Konum, Fotoğraf vb.) seçebilir veya mevcut özel sekmeleri düzenleyip silebilirsiniz.</p>
-          </div>
-          <button type="button" onclick="resetTabBuilder()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg">+ Yeni Sekme Formu</button>
-        </div>
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="${headers.length + 1}" style="color:var(--muted);">Bu sekmede kayıt bulunmuyor.</td></tr>`;
+        return;
+      }
 
-        <form onsubmit="submitTabBuilder(event)" class="space-y-4 text-sm">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div>
-              <label class="text-xs font-bold text-slate-700">SEKME TEKNİK ADI (Sheets Sekme Adı) *</label>
-              <input type="text" id="tb_SheetName" required placeholder="Örn: Haftalik_Denetim" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white font-mono text-xs" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-700">SOL MENÜDE GÖRÜNEN BAŞLIK *</label>
-              <input type="text" id="tb_DisplayTitle" required placeholder="Örn: Haftalık Denetim" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-700">MENÜ İKONU (Emoji)</label>
-              <select id="tb_Icon" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white">
-                <option value="📌">📌 Raptiye (Varsayılan)</option>
-                <option value="📝">📝 Denetim / Not</option>
-                <option value="🛡️">🛡️ Güvenlik / KKD</option>
-                <option value="🧪">🧪 Kimyasal / ADR</option>
-                <option value="⚡">⚡ Elektrik / Trafo</option>
-                <option value="🚒">🚒 Araç / Operasyon</option>
-                <option value="📊">📊 Rapor / Analiz</option>
-              </select>
-            </div>
-          </div>
+      tbody.innerHTML = rows.map(row => {
+        const recordId = row.ID !== undefined && row.ID !== null ? String(row.ID).trim() : "";
+        const rowIndex = row._rowIndex || "";
+        const cells = headers.map(h => `<td>${escapeHtml(row[h] ?? "")}</td>`).join("");
+        const deleteLabel = recordId || `Satır ${rowIndex}`;
 
-          <div class="border border-slate-200 rounded-xl p-4">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-extrabold text-slate-800 uppercase">Sekme Sütunları ve Alan İçeriği Tipleri</span>
-              <button type="button" onclick="addTabBuilderField()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">+ Yeni Alan Ekle</button>
-            </div>
-            <div id="tabBuilderFieldsList" class="space-y-2"></div>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">🚀 Sekmeyi Kaydet ve Sol Menüye Uygula</button>
-          </div>
-        </form>
-
-        <!-- MEVCUT ÖZEL SEKMELER LİSTESİ (DÜZENLE & SİL) -->
-        <div class="mt-6 pt-5 border-t border-slate-200">
-          <h3 class="font-extrabold text-xs uppercase text-slate-700 mb-3">Oluşturulmuş Özel Sol Menü Sekmeleri (${customTabs.length})</h3>
-          ${customTabs.length === 0 ? `<p class="text-xs text-slate-500">Henüz özel sekme oluşturulmadı.</p>` : `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${customTabs.map(ct => `
-                <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 flex items-center justify-between gap-2">
-                  <div>
-                    <div class="font-bold text-sm text-slate-900">${escHtml(ct.icon)} ${escHtml(ct.label)} <span class="text-[11px] font-mono text-slate-400">(${escHtml(ct.sheet)})</span></div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Alanlar: ${ct.fields.map(f => `${f.name} [${f.type}]`).join(", ") || "-"}</div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="loadTabIntoBuilder('${escHtml(ct.sheet)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">✏️ Düzenle</button>
-                    <button type="button" onclick="deleteCustomTabAction('${escHtml(ct.sheet)}')" class="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">🗑️ Sil</button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          `}
-        </div>
-      </div>
-
-      <!-- 2. AÇILIR LİSTE SEÇENEKLERİ YÖNETİMİ -->
-      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5">
-        <h2 class="text-base font-extrabold text-slate-900 mb-3">🎛️ Açılır Liste Seçenekleri Yönetimi (Ekle / Düzenle / Sil)</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-          <form onsubmit="submitTanim(event)" class="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
-            <div>
-              <label class="text-xs font-bold text-slate-700">KATEGORİ</label>
-              <select id="t_Kat" onchange="refreshAdminListDelete()" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white">
-                <option value="Plaka">Araç Plakası (Plaka)</option>
-                <option value="Birim">Birim (Birim)</option>
-                <option value="YSC_Tur">YSC Türü (YSC_Tur)</option>
-                <option value="YSC_KG">YSC KG (YSC_KG)</option>
-                <option value="YSC_Durum">YSC Durum (YSC_Durum)</option>
-                <option value="Hidrant_Tesis_Turu">Hidrant Tesis Türü (Hidrant_Tesis_Turu)</option>
-                <option value="Hidrant_Durum">Hidrant Durumu (Hidrant_Durum)</option>
-                <option value="Olay_Turu">Olay Türü (Olay_Turu)</option>
-                <option value="Egitim_Durum">Eğitim Durumu (Egitim_Durum)</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-700">YENİ DEĞER</label>
-              <input type="text" id="t_Deg" required placeholder="Örn: 01 AOSB 04 veya 5. Bölge" class="w-full border border-slate-300 rounded-xl p-2 mt-1 bg-white" />
-            </div>
-            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 rounded-xl">➕ Listeye Ekle</button>
-          </form>
-
-          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between">
-            <div>
-              <label class="text-xs font-bold text-slate-700 block mb-1">SEÇİLİ KATEGORİDEKİ MEVCUT KAYITLAR</label>
-              <select id="t_DeleteSelect" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-white mt-1"></select>
-            </div>
-            <div class="flex gap-2 mt-4">
-              <button type="button" onclick="editSelectedTanim()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl text-xs">✏️ Seçiliyi Düzenle</button>
-              <button type="button" onclick="deleteSelectedTanim()" class="flex-1 bg-slate-900 hover:bg-red-600 text-white font-bold py-2 rounded-xl text-xs">🗑️ Seçiliyi Sil</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. PERSONEL SİLME TALEPLERİ -->
-      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 overflow-x-auto">
-        <h3 class="font-extrabold text-sm text-slate-900 mb-3">📩 Personel Silme Talepleri (${talepler.length})</h3>
-        <table class="w-full text-xs text-left border-collapse">
-          <thead><tr class="bg-slate-900 text-white"><th class="p-2.5">Talep ID</th><th class="p-2.5">Tarih</th><th class="p-2.5">Talep Eden</th><th class="p-2.5">Sekme</th><th class="p-2.5">Kayıt ID</th><th class="p-2.5">Konu / Gerekçe</th><th class="p-2.5">İşlem</th></tr></thead>
-          <tbody>
-            ${talepler.map(t => {
-              const k = registerRow("Silme_Talepleri", t);
-              return `<tr class="border-b border-slate-100"><td class="p-2.5 font-mono">${escHtml(t.Talep_ID)}</td><td class="p-2.5">${formatReadableDate(t.Tarih_Saat)}</td><td class="p-2.5 font-bold">${escHtml(t.Talep_Eden)}</td><td class="p-2.5">${escHtml(t.Sekme)}</td><td class="p-2.5">${escHtml(t.Kayit_ID)}</td><td class="p-2.5">${escHtml(t.Kayit_Ozeti)}</td><td class="p-2.5"><button onclick="handleDeleteByKey('${k}', '${escHtml(t.Talep_ID || "Talep")}')" class="px-2.5 py-1 rounded bg-red-50 text-red-700 border border-red-200 font-bold">Talebi Kapat / Sil</button></td></tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-  renderTabBuilderFields();
-  refreshAdminListDelete();
-}
-
-function renderTabBuilderFields() {
-  const listEl = document.getElementById("tabBuilderFieldsList");
-  if (!listEl) return;
-  listEl.innerHTML = tabBuilderFields.map((f, idx) => `
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-      <div class="md:col-span-4">
-        <input type="text" value="${escHtml(f.name)}" onchange="updateTabField(${idx}, 'name', this.value)" placeholder="Alan_Adi" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white font-semibold" />
-      </div>
-      <div class="md:col-span-3">
-        <select onchange="updateTabField(${idx}, 'type', this.value)" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white">
-          <option value="text" ${f.type === "text" ? "selected" : ""}>Kısa Metin (Text)</option>
-          <option value="textarea" ${f.type === "textarea" ? "selected" : ""}>Uzun Açıklama (Textarea)</option>
-          <option value="number" ${f.type === "number" ? "selected" : ""}>Sayı (Number)</option>
-          <option value="date" ${f.type === "date" ? "selected" : ""}>Tarih (Date)</option>
-          <option value="time" ${f.type === "time" ? "selected" : ""}>Saat (Time)</option>
-          <option value="select" ${f.type === "select" ? "selected" : ""}>Açılır Liste (Seçenekli)</option>
-          <option value="personel" ${f.type === "personel" ? "selected" : ""}>Personel Listesi</option>
-          <option value="map" ${f.type === "map" ? "selected" : ""}>Konum (GPS + Harita)</option>
-          <option value="photo" ${f.type === "photo" ? "selected" : ""}>Fotoğraf Yükleme</option>
-        </select>
-      </div>
-      <div class="md:col-span-4">
-        <input type="text" value="${escHtml(f.options || "")}" onchange="updateTabField(${idx}, 'options', this.value)" placeholder="${f.type === "select" ? "Seçenek1, Seçenek2, Seçenek3" : "Liste seçilirse seçenekleri yazın"}" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs ${f.type === "select" ? "bg-white" : "bg-slate-100 text-slate-400"}" />
-      </div>
-      <div class="md:col-span-1 text-right">
-        <button type="button" onclick="removeTabBuilderField(${idx})" class="px-2 py-1 rounded bg-red-100 text-red-700 font-bold text-xs">✕</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-function updateTabField(idx, prop, val) {
-  if (!tabBuilderFields[idx]) return;
-  tabBuilderFields[idx][prop] = val.trim();
-  if (prop === "type") renderTabBuilderFields();
-}
-
-function addTabBuilderField() {
-  tabBuilderFields.push({ name: "Yeni_Alan_" + (tabBuilderFields.length + 1), type: "text", options: "" });
-  renderTabBuilderFields();
-}
-
-function removeTabBuilderField(idx) {
-  if (tabBuilderFields.length <= 1) return alert("En az 1 veri alanı bulunmalıdır.");
-  tabBuilderFields.splice(idx, 1);
-  renderTabBuilderFields();
-}
-
-function resetTabBuilder() {
-  document.getElementById("tb_SheetName").value = "";
-  document.getElementById("tb_SheetName").readOnly = false;
-  document.getElementById("tb_DisplayTitle").value = "";
-  document.getElementById("tb_Icon").value = "📌";
-  tabBuilderFields = [
-    { name: "Tarih", type: "date", options: "" },
-    { name: "Baslik", type: "text", options: "" },
-    { name: "Durum", type: "select", options: "Uygun,Uygun Değil" }
-  ];
-  renderTabBuilderFields();
-}
-
-function loadTabIntoBuilder(sheetName) {
-  const ct = getCustomTabsMeta().find(c => c.sheet === sheetName);
-  if (!ct) return;
-  document.getElementById("tb_SheetName").value = ct.sheet;
-  document.getElementById("tb_SheetName").readOnly = true;
-  document.getElementById("tb_DisplayTitle").value = ct.label;
-  document.getElementById("tb_Icon").value = ct.icon || "📌";
-  tabBuilderFields = ct.fields.length > 0 ? JSON.parse(JSON.stringify(ct.fields)) : [{ name: "Aciklama", type: "text", options: "" }];
-  renderTabBuilderFields();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-async function submitTabBuilder(e) {
-  e.preventDefault();
-  const tabName = document.getElementById("tb_SheetName").value.trim().replace(/\s+/g, "_");
-  const displayTitle = document.getElementById("tb_DisplayTitle").value.trim();
-  const icon = document.getElementById("tb_Icon").value;
-  const cleanFields = tabBuilderFields.filter(f => f.name.trim() !== "").map(f => ({
-    name: f.name.trim().replace(/\s+/g, "_"),
-    type: f.type,
-    options: f.options || ""
-  }));
-
-  if (cleanFields.length === 0) return alert("En az bir geçerli alan adı tanımlayın.");
-
-  const res = await apiCall({
-    action: "saveCustomTab",
-    tabName,
-    displayTitle,
-    icon,
-    fields: cleanFields,
-    updateHeaders: true
-  });
-
-  if (res && res.status === "success") {
-    db = res.data;
-    buildSidebar();
-    alert("Sekme yapısı kaydedildi ve sol menü güncellendi!");
-    renderAdminPanel(document.getElementById("moduleContainer"));
-  } else {
-    alert("Sekme kayıt hatası: " + (res && res.message ? res.message : ""));
-  }
-}
-
-async function deleteCustomTabAction(sheetName) {
-  if (!confirm(`"${sheetName}" sekmesini sol menüden ve Google Sheets'ten kalıcı olarak silmek istiyor musunuz?`)) return;
-  const res = await apiCall({ action: "deleteCustomTab", tabName: sheetName });
-  if (res && res.status === "success") {
-    db = res.data;
-    buildSidebar();
-    alert("Özel sekme silindi.");
-    renderAdminPanel(document.getElementById("moduleContainer"));
-  } else {
-    alert("Sekme silme hatası: " + (res && res.message ? res.message : ""));
-  }
-}
-
-function refreshAdminListDelete() {
-  const kat = document.getElementById("t_Kat").value;
-  const sel = document.getElementById("t_DeleteSelect");
-  const rows = ((db.Tanimlar && db.Tanimlar.rows) || []).filter(r => r.Kategori === kat);
-  sel.innerHTML = rows.length === 0
-    ? `<option value="">Bu kategoride kayıt yok</option>`
-    : rows.map(r => {
-        const k = registerRow("Tanimlar", r);
-        return `<option value="${k}">${escHtml(r.Deger)}</option>`;
+        return `
+          <tr>
+            ${cells}
+            <td>
+              <button
+                type="button"
+                class="danger"
+                onclick='onDeleteClick(${JSON.stringify(recordId)}, ${JSON.stringify(rowIndex)}, ${JSON.stringify(deleteLabel)})'
+              >
+                Sil
+              </button>
+            </td>
+          </tr>
+        `;
       }).join("");
-}
+    }
 
-function editSelectedTanim() {
-  const key = document.getElementById("t_DeleteSelect").value;
-  if (!key) return alert("Düzenlenecek bir seçenek seçin.");
-  openEditByKey(key, "Liste Seçeneği");
-}
+    window.onDeleteClick = async function(recordId, rowIndex, label) {
+      if (!confirm(`"${label}" kaydı siteden ve Google Sheet'ten kalıcı olarak silinsin mi?`)) {
+        return;
+      }
 
-async function deleteSelectedTanim() {
-  const key = document.getElementById("t_DeleteSelect").value;
-  if (!key) return alert("Silinecek bir seçenek seçin.");
-  const item = getStoredRow(key);
-  if (!item) return;
-  if (!confirm(`"${item.rowObj.Deger}" seçeneğini listeden silmek istiyor musunuz?`)) return;
-  const res = await apiCall({ action: "deleteRow", sheetName: "Tanimlar", rowIndex: Number(item.rowObj._rowIndex), id: item.rowObj.Deger });
-  if (res && res.status === "success") {
-    db = res.data;
-    alert("Seçenek listeden silindi.");
-    renderAdminPanel(document.getElementById("moduleContainer"));
-  } else {
-    alert("Silme hatası: " + (res && res.message ? res.message : ""));
-  }
-}
+      const syncStatus = document.getElementById("syncStatus");
+      syncStatus.className = "status-msg";
+      syncStatus.textContent = "Kayıt Google Sheet'ten siliniyor...";
 
-async function submitTanim(e) {
-  e.preventDefault();
-  const data = { Kategori: document.getElementById("t_Kat").value, Deger: document.getElementById("t_Deg").value.trim() };
-  const res = await apiCall({ action: "addRow", sheetName: "Tanimlar", data });
-  if (res.status === "success") { db = res.data; alert("Seçenek eklendi!"); renderAdminPanel(document.getElementById("moduleContainer")); }
-}
+      try {
+        await PortalAPI.deleteRow(activeSheet, recordId, rowIndex);
+        await loadSheet(activeSheet, false);
+        syncStatus.className = "status-msg ok";
+        syncStatus.textContent = `"${label}" kaydı Google Sheet'ten silindi.`;
+      } catch (err) {
+        syncStatus.className = "status-msg error";
+        syncStatus.textContent = err.message;
+      }
+    };
 
-/* DİNAMİK ÖZEL SEKMELER (ALAN İÇERİĞİ TİPİNE GÖRE FORM OLUŞTURUR) */
-function renderCustomTab(container, modMeta) {
-  const sheetName = modMeta.sheet;
-  const sheetObj = db[sheetName] || { headers: ["ID"], rows: [] };
-  const fields = (modMeta.fields && modMeta.fields.length > 0)
-    ? modMeta.fields
-    : sheetObj.headers.filter(h => h !== "ID").map(h => ({ name: h, type: "text", options: "" }));
-  const personeller = getPersonelOptions();
-  let hasMapField = null;
+    function escapeHtml(val) {
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
-  container.innerHTML = `
-    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6">
-      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-        <h2 class="text-base font-extrabold text-slate-900">${escHtml(modMeta.icon || "📌")} ${escHtml(modMeta.label)} — Veri Girişi & Kayıtlar</h2>
-        ${isAdminUser() ? `<button onclick="selectModule('Admin_Panel')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-1.5 rounded-lg">⚙️ Sekme Yapısını Düzenle</button>` : ""}
-      </div>
-
-      <form onsubmit="submitCustomRow(event, '${escHtml(sheetName)}')" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm mb-6">
-        ${fields.map((f, idx) => {
-          const col = f.name;
-          if (f.type === "select") {
-            const opts = String(f.options || "").split(",").map(s => s.trim()).filter(Boolean);
-            return `<div><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><select data-col="${escHtml(col)}" class="custom-inp w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${opts.map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join("")}</select></div>`;
-          }
-          if (f.type === "personel") {
-            return `<div><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><select data-col="${escHtml(col)}" class="custom-inp w-full border border-slate-300 rounded-xl p-2.5 mt-1 bg-white">${personeller.map(p => `<option value="${escHtml(p)}" ${p === currentUser.adSoyad ? "selected" : ""}>${escHtml(p)}</option>`).join("")}</select></div>`;
-          }
-          if (f.type === "textarea") {
-            return `<div class="md:col-span-2"><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><textarea data-col="${escHtml(col)}" rows="2" class="custom-inp w-full border border-slate-300 rounded-xl p-2.5 mt-1"></textarea></div>`;
-          }
-          if (f.type === "photo") {
-            return `<div><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><input type="file" accept="image/*" onchange="readImageAsDataUrl(this, 'cust_img_${idx}', 'cust_prev_${idx}')" class="w-full border border-slate-300 rounded-xl p-2 mt-1 text-xs bg-slate-50" /><input type="hidden" id="cust_img_${idx}" data-col="${escHtml(col)}" class="custom-inp" /><img id="cust_prev_${idx}" class="hidden mt-1 h-16 rounded-lg border object-cover" /></div>`;
-          }
-          if (f.type === "map") {
-            hasMapField = `cust_map_inp_${idx}`;
-            return `<div class="md:col-span-2"><div class="flex justify-between items-center mb-1"><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><button type="button" onclick="triggerAutoLocation('${hasMapField}', 'map_Custom')" class="bg-emerald-600 text-white text-xs px-3 py-1 rounded-lg font-semibold">📍 Konum Al</button></div><input type="text" id="${hasMapField}" data-col="${escHtml(col)}" class="custom-inp w-full border border-slate-300 rounded-xl p-2 mb-2 font-mono text-xs bg-slate-50" /><div id="map_Custom" class="map-box"></div></div>`;
-          }
-          const inpType = ["number", "date", "time"].includes(f.type) ? f.type : "text";
-          return `<div><label class="font-bold text-xs text-slate-700">${escHtml(col)}</label><input type="${inpType}" data-col="${escHtml(col)}" required class="custom-inp w-full border border-slate-300 rounded-xl p-2.5 mt-1" /></div>`;
-        }).join("")}
-        <div class="md:col-span-2"><button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl shadow">💾 Veriyi Kaydet</button></div>
-      </form>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead><tr class="bg-slate-900 text-white">${sheetObj.headers.map(h=>`<th class="p-2.5">${escHtml(h)}</th>`).join("")}<th class="p-2.5">İşlem</th></tr></thead>
-          <tbody>
-            ${sheetObj.rows.map(r => {
-              const k = registerRow(sheetName, r);
-              return `<tr class="border-b border-slate-100 hover:bg-slate-50">${sheetObj.headers.map(h => {
-                const v = String(r[h] || "");
-                if (v.startsWith("data:image")) return `<td class="p-2.5"><img src="${escHtml(v)}" class="h-10 w-10 object-cover rounded border" /></td>`;
-                return `<td class="p-2.5">${escHtml(formatReadableDate(v))}</td>`;
-              }).join("")}<td class="p-2.5">${renderActionButtons(k, r.ID || sheetName)}</td></tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-
-  if (hasMapField) {
-    initLocationMap("map_Custom", hasMapField, []);
-  }
-}
-
-async function submitCustomRow(e, sheetName) {
-  e.preventDefault();
-  const data = { ID: nextId(sheetName, "KRY") };
-  document.querySelectorAll(".custom-inp").forEach(inp => { data[inp.dataset.col] = inp.value.trim(); });
-  const res = await apiCall({ action: "addRow", sheetName, data });
-  if (res.status === "success") {
-    db = res.data;
-    renderDashboardStats();
-    alert("Veri kaydedildi!");
-    renderModule(activeModule);
-  }
-}
-</script>
+    // Oturum kontrolü
+    const savedUser = sessionStorage.getItem("mrtortc_portal_user");
+    if (savedUser) {
+      try {
+        currentUser = JSON.parse(savedUser);
+        if (currentUser && (currentUser.Ad_Soyad || currentUser.TC_Kimlik)) {
+          showPortal();
+        }
+      } catch (_) {}
+    }
+  </script>
 </body>
 </html>
-
