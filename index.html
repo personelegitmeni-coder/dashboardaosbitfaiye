@@ -1937,7 +1937,7 @@ function doPost(e) {
   async function pullFromGas() {
     const url = (localStorage.getItem(GAS_URL_KEY) || "").trim();
     if (!url) {
-      showToast("https://script.google.com/macros/s/AKfycbwt-FmFob0b-VDohKAOunIzIrDRoyXGV6937HSKXbRgv1zdaR2hOLZEJMuTRsJCKawleg/exec.");
+      showToast("app_kodunu_girmediniz");
       return;
     }
     try {
