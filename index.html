@@ -2,7 +2,7 @@
 
 
 TXT simgesi
-AOSB_Itfaiye_Portali_Guncel
+AOSB_Itfaiye_Portali_Guncel_v2
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -1931,7 +1931,7 @@ function doPost(e) {
       await fetch(url, {
         method: "POST",
         mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
       });
     } catch (err) {
@@ -2415,9 +2415,7 @@ function doPost(e) {
     db.Firmalar.unshift(row);
     addNotification("Firma", `${currentUser.Ad_Soyad} "${isletmeAdi}" firmasını ekledi (${approvalStatus}).`, "TUMU");
     saveDb();
-    if (!isStaffOnly) {
-      syncToGas({ sheet: "Firmalar", action: "upsert", row });
-    }
+    syncToGas({ sheet: "Firmalar", action: "upsert", row });
     this.reset();
     populateSelects();
     renderAll();
@@ -3403,4 +3401,4 @@ function doPost(e) {
 </script>
 </body>
 </html>
-Kodda işlendi ve analiz edildi
+Analiz ediliyor
