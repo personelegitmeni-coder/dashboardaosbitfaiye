@@ -2800,7 +2800,7 @@
 
               <div class="form-group">
 
-                <label>Görsel / Belge Linki veya Dosya Yükle (Google Drive Kayıt)</label>
+                <label>Görsel / Belge Linki veya Fotoğraf / Dosya Yükle (Google Drive Kayıt)</label>
 
                 <input type="text" id="ann-img" class="form-control" placeholder="https://... veya dosya yükleyin">
 
@@ -4470,6 +4470,10 @@ function doPost(e) {
 
       Birim: ["İtfaiye Merkez Binası", "1. Bölge İstasyonu", "2. Bölge İstasyonu", "3. Bölge İstasyonu", "4. Bölge İstasyonu"],
 
+      Hidrant_Birim: ["İtfaiye Merkez Binası", "1. Bölge İstasyonu", "2. Bölge İstasyonu", "3. Bölge İstasyonu", "4. Bölge İstasyonu"],
+
+      YSC_Birim: ["İtfaiye Merkez Binası", "1. Bölge İstasyonu", "2. Bölge İstasyonu", "3. Bölge İstasyonu", "4. Bölge İstasyonu"],
+
       Plaka: [],
 
       YSC_Tur: ["KKT (Kuru Kimyevi Toz)", "CO2 (Karbondioksit)", "Köpüklü"],
@@ -4530,6 +4534,36 @@ function doPost(e) {
 
 
 
+  function ensureTanimStructure() {
+
+    if (!db.Tanimlar || typeof db.Tanimlar !== "object") {
+
+      db.Tanimlar = structuredClone(DEFAULT_DB.Tanimlar);
+
+    }
+
+    const baseUnits = Array.isArray(db.Tanimlar.Birim) && db.Tanimlar.Birim.length
+
+      ? db.Tanimlar.Birim.slice()
+
+      : DEFAULT_DB.Tanimlar.Birim.slice();
+
+    if (!Array.isArray(db.Tanimlar.Hidrant_Birim) || !db.Tanimlar.Hidrant_Birim.length) {
+
+      db.Tanimlar.Hidrant_Birim = baseUnits.slice();
+
+    }
+
+    if (!Array.isArray(db.Tanimlar.YSC_Birim) || !db.Tanimlar.YSC_Birim.length) {
+
+      db.Tanimlar.YSC_Birim = baseUnits.slice();
+
+    }
+
+  }
+
+
+
   function loadDb() {
 
     try {
@@ -4581,6 +4615,8 @@ function doPost(e) {
 
 
   function saveDb() {
+
+    ensureTanimStructure();
 
     try {
 
@@ -4740,19 +4776,75 @@ function doPost(e) {
 
 
 
+  function mergeTanimlarSafely(incomingTanimlar) {
+
+    ensureTanimStructure();
+
+    if (!incomingTanimlar || typeof incomingTanimlar !== "object") return;
+
+    Object.keys(incomingTanimlar).forEach(cat => {
+
+      if (Array.isArray(incomingTanimlar[cat]) && incomingTanimlar[cat].length) {
+
+        const localArr = Array.isArray(db.Tanimlar[cat]) ? db.Tanimlar[cat] : [];
+
+        const combined = Array.from(new Set(localArr.concat(incomingTanimlar[cat])));
+
+        db.Tanimlar[cat] = combined;
+
+      }
+
+    });
+
+  }
+
+
+
   async function forceSyncFromSheet() {
 
-    localStorage.removeItem(STORAGE_KEY);
+    ensureTanimStructure();
 
-    db = loadDb();
+    const preservedTanimlar = structuredClone(db.Tanimlar);
+
+    const preservedTabConfig = structuredClone(db.TabConfig);
+
+    const preservedCustomFields = structuredClone(db.CustomFields || {});
+
+
 
     await pullFromGas(false);
+
+    mergeTanimlarSafely(preservedTanimlar);
+
+
+
+    if (Array.isArray(preservedTabConfig) && preservedTabConfig.length) {
+
+      preservedTabConfig.forEach(pt => {
+
+        if (!db.TabConfig.some(ct => ct.id === pt.id)) {
+
+          db.TabConfig.push(pt);
+
+        }
+
+      });
+
+    }
+
+    db.CustomFields = Object.assign({}, preservedCustomFields, db.CustomFields || {});
+
+    saveDb();
+
+    populateSelects();
+
+    renderAllCustomFieldInputs();
 
     renderAll();
 
     if (activeTab === "Hidrantlar") renderHydrantMapMarkers();
 
-    showToast("Yerel önbellek temizlendi, Google Sheet verileri birebir çekildi.");
+    showToast("Admin panel düzenlemeleri korunarak Google Sheet verileri eşitlendi.");
 
   }
 
@@ -4800,7 +4892,11 @@ function doPost(e) {
 
         let changed = false;
 
+        const savedTanimlar = structuredClone(db.Tanimlar || {});
+
         Object.keys(json.data).forEach(sheetName => {
+
+          if (sheetName === "Tanimlar") return;
 
           if (Array.isArray(db[sheetName]) && Array.isArray(json.data[sheetName])) {
 
@@ -4829,6 +4925,8 @@ function doPost(e) {
           }
 
         });
+
+        mergeTanimlarSafely(savedTanimlar);
 
         if (changed) {
 
@@ -5326,6 +5424,8 @@ function doPost(e) {
 
   function initPortal() {
 
+    ensureTanimStructure();
+
     renderUserHeader();
 
     ensureDynamicTabSections();
@@ -5534,17 +5634,25 @@ function doPost(e) {
 
   function populateSelects() {
 
+    ensureTanimStructure();
+
+    const hydUnits = db.Tanimlar.Hidrant_Birim && db.Tanimlar.Hidrant_Birim.length ? db.Tanimlar.Hidrant_Birim : db.Tanimlar.Birim;
+
+    const yscUnits = db.Tanimlar.YSC_Birim && db.Tanimlar.YSC_Birim.length ? db.Tanimlar.YSC_Birim : db.Tanimlar.Birim;
+
+
+
     fillSelect("log-type", db.Tanimlar.Olay_Turu, false);
 
     fillSelect("filter-log-type", db.Tanimlar.Olay_Turu, "Tüm Olay Türleri");
 
-    fillSelect("hyd-region", db.Tanimlar.Birim, false);
+    fillSelect("hyd-region", hydUnits, false);
 
     fillSelect("hyd-type", db.Tanimlar.Hidrant_Tesis_Turu, false);
 
     fillSelect("hyd-status", db.Tanimlar.Hidrant_Durum, false);
 
-    fillSelect("ysc-unit", db.Tanimlar.Birim, false);
+    fillSelect("ysc-unit", yscUnits, false);
 
     fillSelect("ysc-type", db.Tanimlar.YSC_Tur, false);
 
@@ -5838,7 +5946,7 @@ function doPost(e) {
 
     if (!file) return;
 
-    showToast("Duyuru dosyası Google Drive'a yükleniyor...");
+    showToast("Duyuru fotoğrafı/dosyası Google Drive'a yükleniyor...");
 
     const up = await uploadFileToDrive(file, "AOSB_Duyuru_Dosyalari");
 
@@ -5850,11 +5958,11 @@ function doPost(e) {
 
       file.type.startsWith("image/")
 
-        ? `<img src="${up.url}" class="photo-thumb">`
+        ? `<img src="${up.url}" class="photo-thumb" style="width:110px; height:80px;"><span class="badge badge-success">${escapeHtml(up.name)}</span>`
 
         : `<span class="badge badge-info">${escapeHtml(up.name)}</span>`;
 
-    showToast("Dosya Google Drive'a kaydedildi.");
+    showToast("Görsel/dosya Google Drive'a kaydedildi.");
 
   });
 
@@ -8078,6 +8186,8 @@ function doPost(e) {
 
     if (!isAdmin()) return;
 
+    ensureTanimStructure();
+
 
 
     const orderBox = document.getElementById("admin-tab-order-list");
@@ -8872,7 +8982,7 @@ function doPost(e) {
 
       const imgHtml = a.Resim_URL && (a.Resim_URL.startsWith("data:image") || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(a.Resim_URL))
 
-        ? `<div style="margin-bottom:8px;"><img src="${escapeHtml(a.Resim_URL)}" class="photo-thumb" style="width:120px; height:85px;"></div>`
+        ? `<div style="margin-bottom:8px;"><img src="${escapeHtml(a.Resim_URL)}" class="photo-thumb" style="width:140px; height:95px;"></div>`
 
         : (a.Resim_URL ? `<div style="margin-bottom:8px;"><a class="go-link" href="${escapeHtml(a.Resim_URL)}" target="_blank">Ek Dosyayı Görüntüle</a></div>` : "");
 
@@ -9754,9 +9864,9 @@ function doPost(e) {
 
       Ilkyardim_Son_Tarih: document.getElementById("pb-ilkyardim-son").value || "-",
 
-      Izin_Hakki: Number(document.getElementById("pb-izin-hakki").value || 0),
+      Izin_Hakki: Number(document.getElementById("pb-izin-hakki").value) || 0,
 
-      Izin_Kullanilan: Number(document.getElementById("pb-izin-kullanilan").value || 0),
+      Izin_Kullanilan: Number(document.getElementById("pb-izin-kullanilan").value) || 0,
 
       Izin_Cikis: document.getElementById("pb-izin-cikis").value || "-",
 
@@ -9772,25 +9882,9 @@ function doPost(e) {
 
     if (isRestrictedStaffOnPb()) {
 
-      const oldRec = (db.Personel_Bilgileri || []).find(x => String(x.TC_Kimlik) === String(tc) || x.Ad_Soyad === adSoyad) || {};
+      const req = {
 
-      const diffs = [];
-
-      Object.keys(rec).forEach(k => {
-
-        if (k === "ID") return;
-
-        const oldVal = String(oldRec[k] ?? "-");
-
-        const newVal = String(rec[k] ?? "-");
-
-        if (oldVal !== newVal) diffs.push(`${k}: "${oldVal}" -> "${newVal}"`);
-
-      });
-
-      const reqObj = {
-
-        Talep_ID: "PBT-" + Math.floor(100000 + Math.random() * 900000),
+        Talep_ID: "PBR-" + Math.floor(100000 + Math.random() * 900000),
 
         Tarih_Saat: formatNowTr(),
 
@@ -9798,7 +9892,7 @@ function doPost(e) {
 
         Talep_TC: currentUser.TC_Kimlik,
 
-        Degisiklik_Ozeti: diffs.length ? diffs.join(" | ") : "Özlük bilgisi güncelleme talebi",
+        Degisiklik_Ozeti: `${adSoyad} özlük/izin güncelleme talebi (Kalan İzin: ${kalan} Gün)`,
 
         Yeni_Kayit: rec,
 
@@ -9806,15 +9900,15 @@ function doPost(e) {
 
       };
 
-      db.Personel_Bilgi_Talepleri.unshift(reqObj);
+      db.Personel_Bilgi_Talepleri.unshift(req);
 
-      addNotification("Özlük Düzenleme Talebi", `${currentUser.Ad_Soyad} özlük bilgilerini düzenlemek istiyor: ${reqObj.Degisiklik_Ozeti}`, "TUMU");
+      addNotification("Özlük Bilgisi Talebi", `${currentUser.Ad_Soyad} özlük/izin bilgi değişikliği talebi gönderdi.`, "ADMIN");
 
       saveDb();
 
-      renderAll();
+      renderDeleteRequests();
 
-      showToast("Düzenleme talebiniz admine bildirildi; onay sonrası güncellenecektir.");
+      showToast("Özlük bilgi değişikliği talebiniz admin onayına gönderildi.");
 
       return;
 
@@ -9822,7 +9916,7 @@ function doPost(e) {
 
 
 
-    const idx = db.Personel_Bilgileri.findIndex(x => x.TC_Kimlik === rec.TC_Kimlik || x.Ad_Soyad === rec.Ad_Soyad);
+    const idx = db.Personel_Bilgileri.findIndex(x => x.TC_Kimlik === tc || x.Ad_Soyad === adSoyad);
 
     if (idx >= 0) db.Personel_Bilgileri[idx] = rec;
 
@@ -9836,7 +9930,7 @@ function doPost(e) {
 
     renderPersonelBilgiTable();
 
-    showToast(`${rec.Ad_Soyad} özlük ve izin bilgileri kaydedildi.`);
+    showToast(`${adSoyad} özlük ve izin bilgileri kaydedildi.`);
 
   });
 
@@ -9854,9 +9948,7 @@ function doPost(e) {
 
       if (isRestrictedStaffOnPb()) {
 
-        const isSelf = String(b.TC_Kimlik || "").trim() === String(currentUser.TC_Kimlik || "").trim() ||
-
-                       String(b.Ad_Soyad || "").trim() === String(currentUser.Ad_Soyad || "").trim();
+        const isSelf = String(b.TC_Kimlik) === String(currentUser.TC_Kimlik) || b.Ad_Soyad === currentUser.Ad_Soyad;
 
         if (!isSelf) return false;
 
@@ -9866,17 +9958,17 @@ function doPost(e) {
 
     });
 
+
+
     tbody.innerHTML = rows.map(b => {
 
-      const kalanGun = Math.max(0, (Number(b.Izin_Hakki ?? 20)) - (Number(b.Izin_Kullanilan ?? 0)));
+      const canDirectEdit = !isRestrictedStaffOnPb();
 
-      const izinDonusBadge = (b.Izin_Donus && b.Izin_Donus !== "-")
+      const delBtn = canDirectEdit
 
-        ? `<span class="badge badge-info">Dönüş: ${escapeHtml(b.Izin_Donus)}</span>`
+        ? `<button type="button" class="btn btn-sm btn-danger" onclick="deletePersonelBilgi('${escapeHtml(b.TC_Kimlik)}')">Sil</button>`
 
-        : `<span style="color:var(--muted)">-</span>`;
-
-      const canEditPb = canEditOrDelete("Personeller");
+        : `<span class="badge badge-info">Kendi Kaydınız</span>`;
 
       return `
 
@@ -9884,89 +9976,51 @@ function doPost(e) {
 
           <td><strong>${escapeHtml(b.Ad_Soyad)}</strong><br><span style="color:var(--muted)">${escapeHtml(b.TC_Kimlik)}</span></td>
 
-          <td>${escapeHtml(b.Telefon || "-")}<br><span class="badge badge-danger">${escapeHtml(b.Kan_Grubu || "-")}</span></td>
+          <td>${escapeHtml(b.Telefon)}<br><span class="badge badge-info">${escapeHtml(b.Kan_Grubu)}</span></td>
 
-          <td>${escapeHtml(b.Yakini_Ad || "-")}<br><span style="color:var(--muted)">${escapeHtml(b.Yakini_Tel || "-")}</span></td>
+          <td>${escapeHtml(b.Yakini_Ad)}<br><span style="color:var(--muted)">${escapeHtml(b.Yakini_Tel)}</span></td>
 
-          <td>Nomex: <b>${escapeHtml(b.Nomex_Beden || "-")}</b> • Ayk: <b>${escapeHtml(b.Ayakkabi_No || "-")}</b><br><span style="color:var(--muted)">Pnt: ${escapeHtml(b.Pantolon_Beden || "-")} / Ckt: ${escapeHtml(b.Ceket_Beden || "-")} / Tşrt: ${escapeHtml(b.Tisort_Beden || "-")}</span></td>
+          <td>Nomex: <b>${escapeHtml(b.Nomex_Beden)}</b><br>Ayak: <b>${escapeHtml(b.Ayakkabi_No)}</b> • Pant: ${escapeHtml(b.Pantolon_Beden)} • Ceket: ${escapeHtml(b.Ceket_Beden)} • Tişört: ${escapeHtml(b.Tisort_Beden)}</td>
 
-          <td>${escapeHtml(b.Ehliyet || "-")}<br><span style="color:var(--muted)">İ.Y. Son: ${escapeHtml(b.Ilkyardim_Son_Tarih || "-")}</span></td>
+          <td>Ehliyet: <b>${escapeHtml(b.Ehliyet)}</b><br>İlk Yardım Son: ${escapeHtml(b.Ilkyardim_Son_Tarih)}</td>
 
-          <td>Çıkış: ${escapeHtml(b.Izin_Cikis || "-")}<br>${izinDonusBadge}</td>
+          <td>Çıkış: ${escapeHtml(b.Izin_Cikis)}<br>Dönüş: ${escapeHtml(b.Izin_Donus)}</td>
 
-          <td><span class="badge badge-success">${kalanGun} Gün</span></td>
+          <td><span class="badge badge-success">${escapeHtml(b.Kalan_Izin)} Gün</span><br><span style="color:var(--muted)">Hak: ${escapeHtml(b.Izin_Hakki)} / Kul: ${escapeHtml(b.Izin_Kullanilan)}</span></td>
 
-          <td>${escapeHtml(b.Ek_Bilgiler || "-")}</td>
+          <td>${escapeHtml(b.Ek_Bilgiler)}</td>
 
-          <td class="action-btns">
-
-            ${canEditPb ? `<button type="button" class="btn btn-sm btn-warning" onclick="editPersonelBilgi('${escapeHtml(b.TC_Kimlik)}')">Düzenle</button>` : `<span style="color:var(--muted); font-size:11px;">Sol formdan talep</span>`}
-
-          </td>
+          <td class="action-btns">${delBtn}</td>
 
         </tr>
 
       `;
 
-    }).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Henüz personel özlük kaydı yok.</td></tr>`;
+    }).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Kayıt bulunamadı.</td></tr>`;
 
   }
 
 
 
-  window.editPersonelBilgi = function(tc) {
+  window.deletePersonelBilgi = function(tc) {
 
     if (!canEditOrDelete("Personeller")) {
 
-      showToast("Özlük kaydı düzenleme yetkisi Admin veya 1 saatlik yetkili kullanıcıya aittir.");
+      showToast("Özlük kaydı silme yetkiniz bulunmuyor.");
 
       return;
 
     }
 
-    const b = (db.Personel_Bilgileri || []).find(x => x.TC_Kimlik === tc);
+    db.Personel_Bilgileri = (db.Personel_Bilgileri || []).filter(x => x.TC_Kimlik !== tc);
 
-    if (!b) return;
+    saveDb();
 
-    document.getElementById("pb-personel-select").value = b.TC_Kimlik;
+    syncToGas({ sheet: "Personel_Bilgileri", action: "delete", id: tc });
 
-    document.getElementById("pb-ad-soyad").value = b.Ad_Soyad || "";
+    renderPersonelBilgiTable();
 
-    document.getElementById("pb-tc").value = b.TC_Kimlik || "";
-
-    document.getElementById("pb-telefon").value = b.Telefon === "-" ? "" : (b.Telefon || "");
-
-    document.getElementById("pb-kan").value = b.Kan_Grubu === "-" ? "" : (b.Kan_Grubu || "");
-
-    document.getElementById("pb-yakini-ad").value = b.Yakini_Ad === "-" ? "" : (b.Yakini_Ad || "");
-
-    document.getElementById("pb-yakini-tel").value = b.Yakini_Tel === "-" ? "" : (b.Yakini_Tel || "");
-
-    document.getElementById("pb-nomex").value = b.Nomex_Beden === "-" ? "" : (b.Nomex_Beden || "");
-
-    document.getElementById("pb-ayakkabi").value = b.Ayakkabi_No === "-" ? "" : (b.Ayakkabi_No || "");
-
-    document.getElementById("pb-pantolon").value = b.Pantolon_Beden === "-" ? "" : (b.Pantolon_Beden || "");
-
-    document.getElementById("pb-ceket").value = b.Ceket_Beden === "-" ? "" : (b.Ceket_Beden || "");
-
-    document.getElementById("pb-tisort").value = b.Tisort_Beden === "-" ? "" : (b.Tisort_Beden || "");
-
-    document.getElementById("pb-ehliyet").value = b.Ehliyet === "-" ? "" : (b.Ehliyet || "");
-
-    document.getElementById("pb-ilkyardim-son").value = b.Ilkyardim_Son_Tarih === "-" ? "" : (b.Ilkyardim_Son_Tarih || "");
-
-    document.getElementById("pb-izin-hakki").value = b.Izin_Hakki ?? 20;
-
-    document.getElementById("pb-izin-kullanilan").value = b.Izin_Kullanilan ?? 0;
-
-    document.getElementById("pb-izin-cikis").value = b.Izin_Cikis === "-" ? "" : (b.Izin_Cikis || "");
-
-    document.getElementById("pb-izin-donus").value = b.Izin_Donus === "-" ? "" : (b.Izin_Donus || "");
-
-    document.getElementById("pb-ek-bilgi").value = b.Ek_Bilgiler === "-" ? "" : (b.Ek_Bilgiler || "");
-
-    calcRemainingLeave();
+    showToast("Özlük kaydı silindi.");
 
   };
 
@@ -9976,7 +10030,7 @@ function doPost(e) {
 
 
 
-  window.fillEquipFormForEdit = function(equipId) {
+  function fillEquipFormForEdit(equipId) {
 
     const eq = (db.Ekipmanlar || []).find(x => x.ID === equipId);
 
@@ -9984,57 +10038,71 @@ function doPost(e) {
 
     document.getElementById("equip-name").value = eq.Malzeme_Adi || "";
 
-    document.getElementById("equip-plate").value = eq.Arac_Plakasi || "";
-
-    document.getElementById("equip-qty").value = eq.Adet || 1;
+    ensureOptionValue("equip-plate", eq.Arac_Plakasi);
 
     document.getElementById("equip-loc").value = eq.Yeri || "";
 
-
+    document.getElementById("equip-qty").value = eq.Adet || 1;
 
     const form = document.getElementById("form-equip");
 
-    let submitBtn = form.querySelector("button[type='submit']");
+    const btn = form.querySelector('button[type="submit"]');
 
-    submitBtn.textContent = `${equipId} Kaydını Güncelle`;
+    btn.textContent = `${equipId} Kaydını Güncelle`;
+
+    form.dataset.editingId = equipId;
+
+  }
 
 
 
-    const onUpdateOnce = function(ev) {
+  const origEquipSubmitHandler = document.getElementById("form-equip").onsubmit;
 
-      ev.preventDefault();
+  document.getElementById("form-equip").addEventListener("submit", function(e) {
 
-      ev.stopImmediatePropagation();
+    const editId = this.dataset.editingId;
 
-      eq.Malzeme_Adi = document.getElementById("equip-name").value.trim();
+    if (!editId) return;
 
-      eq.Arac_Plakasi = document.getElementById("equip-plate").value;
+    e.preventDefault();
 
-      eq.Adet = Number(document.getElementById("equip-qty").value) || 1;
+    e.stopImmediatePropagation();
 
-      eq.Yeri = document.getElementById("equip-loc").value.trim();
+    const idx = (db.Ekipmanlar || []).findIndex(x => x.ID === editId);
 
-      eq.Degistirilme_Tarihi = formatNowTr();
+    if (idx >= 0) {
+
+      db.Ekipmanlar[idx] = Object.assign({}, db.Ekipmanlar[idx], {
+
+        Malzeme_Adi: document.getElementById("equip-name").value.trim(),
+
+        Arac_Plakasi: document.getElementById("equip-plate").value,
+
+        Yeri: document.getElementById("equip-loc").value.trim(),
+
+        Adet: Number(document.getElementById("equip-qty").value) || 1,
+
+        Degistirilme_Tarihi: formatNowTr()
+
+      });
 
       saveDb();
 
-      syncToGas({ sheet: "Ekipmanlar", action: "upsert", row: eq });
+      syncToGas({ sheet: "Ekipmanlar", action: "upsert", row: db.Ekipmanlar[idx] });
 
-      submitBtn.textContent = "Ekipmanı Kaydet";
+      showToast(`${editId} ekipman kaydı güncellendi.`);
 
-      form.removeEventListener("submit", onUpdateOnce, true);
+    }
 
-      form.reset();
+    delete this.dataset.editingId;
 
-      renderAll();
+    this.querySelector('button[type="submit"]').textContent = "Ekipmanı Kaydet";
 
-      showToast(`${equipId} ekipman kaydı güncellendi.`);
+    this.reset();
 
-    };
+    renderAll();
 
-    form.addEventListener("submit", onUpdateOnce, true);
-
-  };
+  }, true);
 
 
 
@@ -10044,79 +10112,117 @@ function doPost(e) {
 
     if (!h) return;
 
-    const coords = parseLatLng(h.Konum_Lat_Lng);
-
     initHydrantMap();
 
-    renderHydrantMapMarkers();
+    const coords = parseLatLng(h.Konum_Lat_Lng);
 
-    if (hydrantMap && coords) {
+    if (coords && hydrantMap) {
 
       hydrantMap.setView(coords, 16);
 
-      L.popup()
-
-        .setLatLng(coords)
-
-        .setContent(`<strong>${escapeHtml(h.ID)} - ${escapeHtml(h.Nokta_Adi)}</strong><br>${escapeHtml(h.Bolge)}<br><a href="${buildDirectionsUrl(h.Konum_Lat_Lng)}" target="_blank">Rota Oluştur</a>`)
-
-        .openOn(hydrantMap);
+      renderHydrantMapMarkers();
 
     }
 
-    document.getElementById("hydrant-map")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const dirUrl = buildDirectionsUrl(h.Konum_Lat_Lng);
+
+    window.open(dirUrl, "_blank", "noopener");
 
   };
 
 
 
-  function populateAdminTanimManager() {
+  const ADMIN_TANIM_LABELS = {
+
+    Olay_Turu: "Olay Türü",
+
+    Hidrant_Birim: "Hidrant Birim / Bölge",
+
+    YSC_Birim: "YSC Birim / Bölge",
+
+    Plaka: "Araç Plakası",
+
+    YSC_Tur: "YSC Cihaz Türü",
+
+    YSC_KG: "YSC Kapasite (KG)",
+
+    YSC_Durum: "YSC Durum",
+
+    Hidrant_Tesis_Turu: "Hidrant Tesis Türü",
+
+    Hidrant_Durum: "Hidrant Durumu",
+
+    Egitim_Durum: "Eğitim Durumu"
+
+  };
+
+
+
+  function populateAdminTanimControls() {
+
+    ensureTanimStructure();
 
     const catSel = document.getElementById("admin-tanim-category-select");
 
     const delSel = document.getElementById("admin-tanim-delete-select");
 
-    if (!catSel || !delSel || !db.Tanimlar) return;
+    if (!catSel || !delSel) return;
 
 
 
-    const categories = Object.keys(db.Tanimlar);
+    const prevCat = catSel.value;
 
-    const currentCat = catSel.value && db.Tanimlar[catSel.value] ? catSel.value : categories[0];
+    const keys = Object.keys(ADMIN_TANIM_LABELS);
 
-    catSel.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}" ${c === currentCat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+    catSel.innerHTML = keys.map(k => `<option value="${k}">${escapeHtml(ADMIN_TANIM_LABELS[k])}</option>`).join("");
+
+    if (prevCat && keys.includes(prevCat)) {
+
+      catSel.value = prevCat;
+
+    }
 
 
 
-    const items = db.Tanimlar[currentCat] || [];
+    const activeCat = catSel.value || keys[0];
+
+    const items = Array.isArray(db.Tanimlar[activeCat]) ? db.Tanimlar[activeCat] : [];
 
     delSel.innerHTML = items.length
 
-      ? items.map(it => `<option value="${escapeHtml(it)}">${escapeHtml(it)}</option>`).join("")
+      ? items.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("")
 
-      : `<option value="">(Kayıt yok)</option>`;
+      : `<option value="">Kayıtlı içerik yok</option>`;
 
   }
 
 
 
-  document.getElementById("admin-tanim-category-select")?.addEventListener("change", populateAdminTanimManager);
+  document.getElementById("admin-tanim-category-select")?.addEventListener("change", populateAdminTanimControls);
 
 
 
   document.getElementById("btn-admin-tanim-add")?.addEventListener("click", () => {
 
-    if (!isAdmin()) return;
+    if (!isAdmin()) {
+
+      showToast("Tanım ekleme yetkisi yalnızca Admin içindir.");
+
+      return;
+
+    }
+
+    ensureTanimStructure();
 
     const cat = document.getElementById("admin-tanim-category-select").value;
 
     const inp = document.getElementById("admin-tanim-add-input");
 
-    const val = (inp.value || "").trim();
+    const val = inp.value.trim();
 
-    if (!cat || !val) {
+    if (!val) {
 
-      showToast("Lütfen eklenecek değeri yazın.");
+      showToast("Lütfen eklenecek içeriği yazın.");
 
       return;
 
@@ -10128,17 +10234,27 @@ function doPost(e) {
 
       db.Tanimlar[cat].push(val);
 
-      saveDb();
+    }
 
-      populateSelects();
+    if (cat === "Hidrant_Birim" || cat === "YSC_Birim") {
 
-      populateAdminTanimManager();
+      if (!Array.isArray(db.Tanimlar.Birim)) db.Tanimlar.Birim = [];
 
-      showToast(`"${val}" değeri ${cat} listesine eklendi.`);
+      if (!db.Tanimlar.Birim.includes(val)) db.Tanimlar.Birim.push(val);
 
     }
 
+    saveDb();
+
+    syncToGas({ sheet: "Tanimlar", action: "upsert", row: { ID: cat, Kategori: cat, Deger: val, Liste: JSON.stringify(db.Tanimlar[cat]) } });
+
     inp.value = "";
+
+    populateSelects();
+
+    populateAdminTanimControls();
+
+    showToast(`"${val}" içeriği ${ADMIN_TANIM_LABELS[cat]} alanına eklendi.`);
 
   });
 
@@ -10146,7 +10262,15 @@ function doPost(e) {
 
   document.getElementById("btn-admin-tanim-delete")?.addEventListener("click", () => {
 
-    if (!isAdmin()) return;
+    if (!isAdmin()) {
+
+      showToast("Tanım silme yetkisi yalnızca Admin içindir.");
+
+      return;
+
+    }
+
+    ensureTanimStructure();
 
     const cat = document.getElementById("admin-tanim-category-select").value;
 
@@ -10154,17 +10278,25 @@ function doPost(e) {
 
     const val = delSel.value;
 
-    if (!cat || !val) return;
+    if (!val) {
+
+      showToast("Silinecek içeriği seçin.");
+
+      return;
+
+    }
 
     db.Tanimlar[cat] = (db.Tanimlar[cat] || []).filter(x => x !== val);
 
     saveDb();
 
+    syncToGas({ sheet: "Tanimlar", action: "upsert", row: { ID: cat, Kategori: cat, Deger: val, Liste: JSON.stringify(db.Tanimlar[cat]) } });
+
     populateSelects();
 
-    populateAdminTanimManager();
+    populateAdminTanimControls();
 
-    showToast(`"${val}" değeri ${cat} listesinden silindi.`);
+    showToast(`"${val}" içeriği ${ADMIN_TANIM_LABELS[cat]} alanından silindi.`);
 
   });
 
@@ -10192,7 +10324,7 @@ function doPost(e) {
 
     renderPersonelBilgiTable();
 
-    populateAdminTanimManager();
+    populateAdminTanimControls();
 
     (db.TabConfig || []).forEach(t => {
 
