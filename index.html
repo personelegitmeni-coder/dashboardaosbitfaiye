@@ -2302,10 +2302,10 @@ function doPost(e) {
   });
 
   // GİRİŞ İŞLEMİ
-  document.getElementById("login-form").addEventListener("submit", function(e) {
+   document.getElementById("login-form").addEventListener("submit", async function(e) {
     e.preventDefault();
     const tc = document.getElementById("login-tc").value.trim();
-    const pass = document.getElementById("login-password").value;
+    const pass = document.getElementById("login-password").value.trim();
     const errEl = document.getElementById("login-error");
 
     if (!/^\d{11}$/.test(tc)) {
@@ -2314,14 +2314,21 @@ function doPost(e) {
       return;
     }
 
-    const user = db.Personeller.find(p => String(p.TC_Kimlik).trim() === tc && String(p.Sifre) === pass);
+    // Giriş öncesinde Google Sheet'teki güncel Personeller listesini çek
+    await pullFromGas(true);
+
+    const user = (db.Personeller || []).find(p =>
+      String(p.TC_Kimlik || "").replace(/\s+/g, "") === tc &&
+      String(p.Sifre ?? "").trim() === pass
+    );
+
     if (!user) {
       errEl.textContent = "TC Kimlik No veya şifre hatalı. Lütfen kontrol ediniz.";
       errEl.style.display = "block";
       return;
     }
 
-    if (user.Durum !== "Aktif") {
+    if (String(user.Durum || "").trim() !== "Aktif") {
       errEl.textContent = "Bu personel hesabı pasif durumdadır.";
       errEl.style.display = "block";
       return;
@@ -2329,22 +2336,6 @@ function doPost(e) {
 
     errEl.style.display = "none";
     currentUser = user;
-
-    // Kullanıcının eklediği ve adminin onayladığı firmalar için ikinci girişte "Onaylandı" mesajı
-    const newlyApproved = db.Firmalar.filter(f =>
-      String(f.Kayit_Eden_TC) === String(user.TC_Kimlik) &&
-      f.Onay_Durumu === "Onaylandı" &&
-      !f.Onay_Bildirildi
-    );
-    if (newlyApproved.length) {
-      newlyApproved.forEach(f => { f.Onay_Bildirildi = true; });
-      saveDb();
-      const names = newlyApproved.map(x => x.Isletme_Adi).join(", ");
-      setTimeout(() => {
-        alert(`Onaylandı! Eklediğiniz firma admin tarafından onaylandı ve yayınlandı: ${names}`);
-      }, 250);
-    }
-
     document.getElementById("login-screen").style.display = "none";
     document.getElementById("portal-app").style.display = "flex";
     initPortal();
