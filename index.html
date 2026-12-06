@@ -2198,9 +2198,28 @@ function doPost(e) {
         let changed = false;
         Object.keys(json.data).forEach(sheetName => {
           if (Array.isArray(db[sheetName]) && Array.isArray(json.data[sheetName])) {
-            const incoming = json.data[sheetName].filter(r => Object.values(r).some(v => String(v || "").trim() !== ""));
-            if (JSON.stringify(db[sheetName]) !== JSON.stringify(incoming)) {
-              db[sheetName] = incoming;
+            const incoming = json.data[sheetName].filter(r =>
+              Object.values(r).some(v => String(v || "").trim() !== "")
+            );
+
+            const getId = item => String((item && (item.ID || item.Talep_ID)) || "").trim();
+            const incomingMap = new Map();
+            incoming.forEach(item => {
+              const id = getId(item);
+              if (id) incomingMap.set(id, item);
+            });
+
+            // Sheet'teki kayıtları al; yerel listede olup Sheet'te henüz görünmeyen kayıtları silme, koru
+            const merged = incoming.map(item => Object.assign({}, item));
+            db[sheetName].forEach(localItem => {
+              const id = getId(localItem);
+              if (!id || !incomingMap.has(id)) {
+                merged.unshift(localItem);
+              }
+            });
+
+            if (JSON.stringify(db[sheetName]) !== JSON.stringify(merged)) {
+              db[sheetName] = merged;
               changed = true;
             }
           }
@@ -4133,7 +4152,7 @@ function doPost(e) {
     plateSel.value = eq.Arac_Plakasi || "";
     document.getElementById("equip-qty").value = eq.Adet || 1;
     document.getElementById("equip-loc").value = eq.Yeri || "";
-    const btn = document.querySelector("#form-equip button[type=\"submit\"]");
+    const btn = document.querySelector('#form-equip button[type="submit"]');
     if (btn) btn.textContent = "Değişiklikleri Kaydet";
     document.getElementById("equip-name").focus();
     showToast(`${eq.ID} formu dolduruldu.`);
@@ -4180,7 +4199,7 @@ function doPost(e) {
     }
     editingEquipId = null;
     this.reset();
-    const btn = document.querySelector("#form-equip button[type=\"submit\"]");
+    const btn = document.querySelector('#form-equip button[type="submit"]');
     if (btn) btn.textContent = "Ekipmanı Kaydet";
     renderAll();
   }, true);
@@ -4900,24 +4919,35 @@ function doPost(e) {
       });
     }
     const presBody = document.getElementById("tbody-pres");
-    if (presBody && canEditOrDelete("Sunumlar")) {
+    if (presBody) {
+      const headRow = presBody.closest("table")?.querySelector("thead tr");
+      if (headRow && !headRow.querySelector(".th-pres-act")) {
+        const th = document.createElement("th");
+        th.className = "th-pres-act";
+        th.textContent = "İşlem";
+        headRow.appendChild(th);
+      }
       Array.from(presBody.querySelectorAll("tr")).forEach((tr, i) => {
         const pr = (db.Sunumlar || [])[i];
-        if (!pr) return;
-        let actTd = tr.querySelector(".pres-act-td");
-        if (!actTd) {
-          actTd = document.createElement("td");
-          actTd.className = "pres-act-td action-btns";
-          tr.appendChild(actTd);
+        if (!pr || tr.querySelector(".td-pres-act")) return;
+        const td = document.createElement("td");
+        td.className = "td-pres-act action-btns";
+        if (canEditOrDelete("Sunumlar")) {
+          const eb = document.createElement("button");
+          eb.type = "button";
+          eb.className = "btn btn-sm btn-warning";
+          eb.textContent = "Düzenle";
+          eb.onclick = () => window.fillPresFormForEdit(pr.ID);
+          td.appendChild(eb);
         }
-        if (!actTd.querySelector(".btn-left-edit")) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "btn btn-sm btn-warning btn-left-edit";
-          b.textContent = "Düzenle";
-          b.onclick = () => window.fillPresFormForEdit(pr.ID);
-          actTd.appendChild(b);
-        }
+        const delLabel = canEditOrDelete("Sunumlar") ? "Sil" : "Silme Talebi";
+        const dbBtn = document.createElement("button");
+        dbBtn.type = "button";
+        dbBtn.className = "btn btn-sm btn-danger";
+        dbBtn.textContent = delLabel;
+        dbBtn.onclick = () => requestOrDelete("Sunumlar", pr.ID, pr.Baslik);
+        td.appendChild(dbBtn);
+        tr.appendChild(td);
       });
     }
   };
