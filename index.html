@@ -4908,6 +4908,40 @@ function doPost(e) {
 
 
 
+  function normalizeTempPermObj(rawPerm) {
+
+    if (!rawPerm) return null;
+
+    let obj = rawPerm;
+
+    if (typeof rawPerm === "string") {
+
+      try {
+
+        obj = JSON.parse(rawPerm);
+
+      } catch (e) {
+
+        return null;
+
+      }
+
+    }
+
+    if (!obj || typeof obj !== "object") return null;
+
+    const tabId = String(obj.tabId || "").trim();
+
+    const exp = Number(obj.expiresAt || 0);
+
+    if (!tabId || !exp || isNaN(exp) || Date.now() >= exp) return null;
+
+    return { tabId, expiresAt: exp };
+
+  }
+
+
+
   function mergeTanimlarSafely(incomingTanimlar) {
 
     ensureTanimStructure();
@@ -5026,6 +5060,10 @@ function doPost(e) {
 
         const savedTanimlar = structuredClone(db.Tanimlar || {});
 
+        const localStaffMap = new Map((db.Personeller || []).map(p => [String(p.TC_Kimlik || "").trim(), p]));
+
+
+
         Object.keys(json.data).forEach(sheetName => {
 
           if (sheetName === "Tanimlar") return;
@@ -5066,6 +5104,18 @@ function doPost(e) {
 
               }
 
+              if (sheetName === "Personeller") {
+
+                const localP = localStaffMap.get(String(rowCopy.TC_Kimlik || "").trim());
+
+                const localTemp = localP ? normalizeTempPermObj(localP.Sureli_Yetki) : null;
+
+                const remoteTemp = normalizeTempPermObj(rowCopy.Sureli_Yetki);
+
+                rowCopy.Sureli_Yetki = localTemp || remoteTemp || null;
+
+              }
+
               return rowCopy;
 
             });
@@ -5081,6 +5131,36 @@ function doPost(e) {
           }
 
         });
+
+
+
+        if (currentUser) {
+
+          const refreshedUser = (db.Personeller || []).find(p => String(p.TC_Kimlik) === String(currentUser.TC_Kimlik));
+
+          if (refreshedUser) {
+
+            const curTemp = normalizeTempPermObj(currentUser.Sureli_Yetki);
+
+            const refTemp = normalizeTempPermObj(refreshedUser.Sureli_Yetki);
+
+            if (!refTemp && curTemp) {
+
+              refreshedUser.Sureli_Yetki = curTemp;
+
+            }
+
+            currentUser = refreshedUser;
+
+            renderUserHeader();
+
+            updateTempPermTimer();
+
+          }
+
+        }
+
+
 
         mergeTanimlarSafely(savedTanimlar);
 
@@ -5182,7 +5262,7 @@ function doPost(e) {
 
   function isAdmin() {
 
-    return currentUser && currentUser.Rol === "Admin";
+    return currentUser && String(currentUser.Rol || "").trim().toLowerCase() === "admin";
 
   }
 
@@ -5190,7 +5270,7 @@ function doPost(e) {
 
   function isAltAdmin() {
 
-    return currentUser && currentUser.Rol === "Alt Admin";
+    return currentUser && String(currentUser.Rol || "").trim().toLowerCase() === "alt admin";
 
   }
 
@@ -5198,17 +5278,17 @@ function doPost(e) {
 
   function getActiveTempPerm(user) {
 
-    if (!user || !user.Sureli_Yetki) return null;
+    if (!user) return null;
 
-    const now = Date.now();
+    const valid = normalizeTempPermObj(user.Sureli_Yetki);
 
-    if (now > Number(user.Sureli_Yetki.expiresAt || 0)) {
+    if (!valid && user.Sureli_Yetki) {
 
-      return null;
+      user.Sureli_Yetki = null;
 
     }
 
-    return user.Sureli_Yetki;
+    return valid;
 
   }
 
@@ -5222,9 +5302,17 @@ function doPost(e) {
 
     const temp = getActiveTempPerm(currentUser);
 
-    if (temp && temp.tabId === tabId) return true;
+    if (!temp) return false;
 
-    if (tabId === "Personel_Bilgileri" && temp && temp.tabId === "Personeller") return true;
+    const targetTab = String(tabId || "").trim();
+
+    const grantedTab = String(temp.tabId || "").trim();
+
+    if (grantedTab === "TUMU" || grantedTab === targetTab) return true;
+
+    if (targetTab === "Personel_Bilgileri" && grantedTab === "Personeller") return true;
+
+    if (targetTab === "Personeller" && grantedTab === "Personel_Bilgileri") return true;
 
     return false;
 
@@ -7108,6 +7196,14 @@ function doPost(e) {
 
       db.Personeller[idx] = staffRow;
 
+      if (currentUser && String(currentUser.TC_Kimlik) === String(tc)) {
+
+        currentUser = staffRow;
+
+        renderUserHeader();
+
+      }
+
       showToast(`${name} bilgileri ve şifresi güncellendi.`);
 
     } else {
@@ -8486,7 +8582,11 @@ function doPost(e) {
 
     const tempTabSel = document.getElementById("perm-temp-tab");
 
+    const prevTempTab = tempTabSel.value;
+
     tempTabSel.innerHTML = `<option value="">Süreli Yetki Yok</option>` + permCandidateTabs.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("");
+
+    if (prevTempTab) tempTabSel.value = prevTempTab;
 
 
 
@@ -8520,6 +8620,8 @@ function doPost(e) {
 
       const remMin = temp ? Math.max(1, Math.ceil((Number(temp.expiresAt) - Date.now()) / 60000)) : 0;
 
+      const tLabel = temp ? ((db.TabConfig.find(t => t.id === temp.tabId) || {}).label || temp.tabId) : "";
+
       return `
 
         <tr>
@@ -8530,7 +8632,7 @@ function doPost(e) {
 
           <td>${escapeHtml(p.Izinli_Sekmeler)}</td>
 
-          <td>${temp ? `<span class="badge badge-warning">${escapeHtml(temp.tabId)} (${remMin} dk kaldı)</span>` : "-"}</td>
+          <td>${temp ? `<span class="badge badge-warning">${escapeHtml(tLabel)} (${remMin} dk kaldı)</span>` : "-"}</td>
 
         </tr>
 
@@ -8656,11 +8758,21 @@ function doPost(e) {
 
     p.Izinli_Sekmeler = checkedTabs.join(",");
 
+    if (currentUser && String(currentUser.TC_Kimlik) === String(tc)) {
+
+      currentUser.Izinli_Sekmeler = p.Izinli_Sekmeler;
+
+      renderTabs();
+
+    }
+
     saveDb();
 
     syncToGas({ sheet: "Personeller", action: "upsert", row: p });
 
     renderAdminControlPanel();
+
+    renderAll();
 
     showToast(`${p.Ad_Soyad} için sekme izinleri güncellendi.`);
 
@@ -8686,6 +8798,30 @@ function doPost(e) {
 
     if (!p) return;
 
+
+
+    if (String(p.Rol || "").trim().toLowerCase() === "personel") {
+
+      p.Rol = "Alt Admin";
+
+      p.Yetkiler = "DUZENLE,SIL";
+
+    }
+
+
+
+    const curAllowed = String(p.Izinli_Sekmeler || "").split(",").map(s => s.trim()).filter(Boolean);
+
+    if (p.Izinli_Sekmeler !== "TUMU" && !curAllowed.includes(tabId)) {
+
+      curAllowed.push(tabId);
+
+      p.Izinli_Sekmeler = curAllowed.join(",");
+
+    }
+
+
+
     p.Sureli_Yetki = {
 
       tabId,
@@ -8694,15 +8830,35 @@ function doPost(e) {
 
     };
 
-    addNotification("Süreli Yetki", `${tabId} sekmesinde 1 saat boyunca Sil/Düzenle yetkisi tanımlandı.`, p.TC_Kimlik);
+
+
+    if (currentUser && String(currentUser.TC_Kimlik) === String(p.TC_Kimlik)) {
+
+      currentUser = p;
+
+      renderUserHeader();
+
+      renderTabs();
+
+    }
+
+
+
+    const tLabel = (db.TabConfig.find(t => t.id === tabId) || {}).label || tabId;
+
+    addNotification("Süreli Yetki", `${tLabel} sekmesinde 1 saat boyunca Sil/Düzenle yetkisi tanımlandı.`, p.TC_Kimlik);
 
     saveDb();
 
+    syncToGas({ sheet: "Personeller", action: "upsert", row: p });
+
     renderAdminControlPanel();
+
+    renderAll();
 
     updateTempPermTimer();
 
-    showToast(`${p.Ad_Soyad} için ${tabId} sekmesinde 1 saatlik Sil/Düzenle yetkisi açıldı.`);
+    showToast(`${p.Ad_Soyad} (${p.Rol}) için ${tLabel} sekmesinde 1 saatlik Sil/Düzenle yetkisi açıldı.`);
 
   });
 
@@ -9772,13 +9928,7 @@ function doPost(e) {
 
     const totalsBox = document.getElementById("equip-totals-summary");
 
-    const sugBox = document.getElementById("equip-same-suggestion");
-
-    const curVal = (document.getElementById("equip-name")?.value || "").trim().toLowerCase();
-
-
-
-    const mapQty = {};
+    const totals = {};
 
     (db.Ekipmanlar || []).forEach(eq => {
 
@@ -9786,53 +9936,187 @@ function doPost(e) {
 
       if (!k) return;
 
-      mapQty[k] = (mapQty[k] || 0) + (Number(eq.Adet) || 0);
+      totals[k] = (totals[k] || 0) + (Number(eq.Adet) || 0);
 
     });
 
+    if (dl) {
 
+      dl.innerHTML = Object.keys(totals).map(name => `<option value="${escapeHtml(name)}"></option>`).join("");
 
-    if (dl) dl.innerHTML = Object.keys(mapQty).map(name => `<option value="${escapeHtml(name)}">`).join("");
+    }
 
     if (totalsBox) {
 
-      const entries = Object.entries(mapQty);
+      const entries = Object.entries(totals);
 
       totalsBox.innerHTML = entries.length
 
-        ? entries.map(([name, qty]) => `<span class="badge badge-info">${escapeHtml(name)}: <b>${qty} Adet</b></span>`).join("")
+        ? entries.map(([name, sum]) => `<span class="badge badge-info" style="font-size:12px; padding:5px 10px;">${escapeHtml(name)}: <b>${sum} Adet</b></span>`).join("")
 
         : `<span style="color:var(--muted);">Henüz ekipman kaydı yok.</span>`;
 
     }
 
-    if (sugBox) {
+  }
 
-      if (!curVal) {
 
-        sugBox.textContent = "";
 
-      } else {
+  document.getElementById("equip-name")?.addEventListener("input", function() {
 
-        const matchEntry = Object.entries(mapQty).find(([name]) => name.toLowerCase().includes(curVal));
+    const val = this.value.trim().toLowerCase();
 
-        sugBox.textContent = matchEntry
+    const sug = document.getElementById("equip-same-suggestion");
 
-          ? `Öneri: "${matchEntry[0]}" kayıtlarda mevcut — Toplam: ${matchEntry[1]} Adet`
+    if (!sug) return;
 
-          : "";
+    if (!val) {
+
+      sug.textContent = "";
+
+      return;
+
+    }
+
+    const matches = (db.Ekipmanlar || []).filter(eq => String(eq.Malzeme_Adi || "").toLowerCase().includes(val));
+
+    if (matches.length) {
+
+      const sum = matches.reduce((a, b) => a + (Number(b.Adet) || 0), 0);
+
+      sug.textContent = `Aynı/benzer ürün kayıtlarda mevcut: ${matches.length} kalem, toplam ${sum} adet.`;
+
+    } else {
+
+      sug.textContent = "";
+
+    }
+
+  });
+
+
+
+  function fillEquipFormForEdit(equipId) {
+
+    const eq = (db.Ekipmanlar || []).find(x => x.ID === equipId);
+
+    if (!eq) return;
+
+    document.getElementById("equip-name").value = eq.Malzeme_Adi;
+
+    document.getElementById("equip-plate").value = eq.Arac_Plakasi;
+
+    document.getElementById("equip-qty").value = eq.Adet;
+
+    document.getElementById("equip-loc").value = eq.Yeri;
+
+    const form = document.getElementById("form-equip");
+
+    form.dataset.editId = equipId;
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    if (submitBtn) submitBtn.textContent = "Ekipmanı Güncelle";
+
+    showToast(`${eq.Malzeme_Adi} düzenleme için forma yüklendi.`);
+
+  }
+
+
+
+  const origEquipForm = document.getElementById("form-equip");
+
+  const equipClone = origEquipForm.cloneNode(true);
+
+  origEquipForm.parentNode.replaceChild(equipClone, origEquipForm);
+
+
+
+  document.getElementById("form-equip").addEventListener("submit", function(e) {
+
+    e.preventDefault();
+
+    const editId = this.dataset.editId;
+
+    if (editId) {
+
+      const idx = db.Ekipmanlar.findIndex(x => x.ID === editId);
+
+      if (idx >= 0) {
+
+        db.Ekipmanlar[idx] = Object.assign({}, db.Ekipmanlar[idx], {
+
+          Malzeme_Adi: document.getElementById("equip-name").value.trim(),
+
+          Arac_Plakasi: document.getElementById("equip-plate").value,
+
+          Yeri: document.getElementById("equip-loc").value.trim(),
+
+          Adet: Number(document.getElementById("equip-qty").value) || 1,
+
+          Degistirilme_Tarihi: formatNowTr()
+
+        });
+
+        delete this.dataset.editId;
+
+        const submitBtn = this.querySelector('button[type="submit"]');
+
+        if (submitBtn) submitBtn.textContent = "Ekipmanı Kaydet";
+
+        saveDb();
+
+        syncToGas({ sheet: "Ekipmanlar", action: "upsert", row: db.Ekipmanlar[idx] });
+
+        this.reset();
+
+        renderAll();
+
+        showToast("Ekipman kaydı güncellendi.");
+
+        return;
 
       }
 
     }
 
-  }
+    const row = Object.assign({
 
-  document.getElementById("equip-name")?.addEventListener("input", renderEquipmentAnalytics);
+      ID: nextId("EKP", db.Ekipmanlar),
+
+      Malzeme_Adi: document.getElementById("equip-name").value.trim(),
+
+      Arac_Plakasi: document.getElementById("equip-plate").value,
+
+      Yeri: document.getElementById("equip-loc").value.trim(),
+
+      Adet: Number(document.getElementById("equip-qty").value) || 1,
+
+      Ekleyen_Personel: currentUser.Ad_Soyad,
+
+      Kayit_Tarihi: formatNowTr(),
+
+      Degistirilme_Tarihi: "-"
+
+    }, collectCustomFieldValues("Ekipmanlar"));
+
+    db.Ekipmanlar.unshift(row);
+
+    saveDb();
+
+    syncToGas({ sheet: "Ekipmanlar", action: "upsert", row });
+
+    this.reset();
+
+    renderAll();
+
+    showToast(`${row.Malzeme_Adi} envantere eklendi.`);
+
+  });
 
 
 
-  function syncEduTrainerSelect() {
+  function populateTrainerSelect() {
 
     const sel = document.getElementById("edu-trainer-select");
 
@@ -9840,13 +10124,13 @@ function doPost(e) {
 
     if (!sel || !inp) return;
 
-    sel.innerHTML = `<option value="">-- Personel Seç --</option>` +
+    sel.innerHTML = `<option value="">-- Personel Seç veya Yaz --</option>` +
 
       (db.Personeller || []).map(p => `<option value="${escapeHtml(p.Ad_Soyad)}">${escapeHtml(p.Ad_Soyad)}</option>`).join("");
 
-    sel.onchange = () => {
+    sel.onchange = function() {
 
-      if (sel.value) inp.value = sel.value;
+      if (this.value) inp.value = this.value;
 
     };
 
@@ -9854,183 +10138,137 @@ function doPost(e) {
 
 
 
-  function calcRemainingLeave() {
-
-    const hak = Math.max(0, Number(document.getElementById("pb-izin-hakki")?.value || 0));
-
-    const kulInp = document.getElementById("pb-izin-kullanilan");
-
-    let kul = Math.max(0, Number(kulInp?.value || 0));
-
-    if (kulInp && kulInp.value !== "" && kul > hak) {
-
-      kul = hak;
-
-      kulInp.value = hak;
-
-    }
-
-    const kalan = Math.max(0, hak - kul);
-
-    const out = document.getElementById("pb-izin-kalan");
-
-    if (out) out.value = `${kalan} Gün`;
-
-    return kalan;
-
-  }
-
-
-
-  ["pb-izin-hakki", "pb-izin-kullanilan"].forEach(id => {
-
-    document.getElementById(id)?.addEventListener("input", calcRemainingLeave);
-
-  });
-
-
-
-  function isRestrictedStaffOnPb() {
-
-    return currentUser && !isAdmin() && !isAltAdmin();
-
-  }
-
-
-
-  function populatePersonelBilgiSelect() {
+  function populatePbStaffSelect() {
 
     const sel = document.getElementById("pb-personel-select");
 
-    const adInp = document.getElementById("pb-ad-soyad");
+    if (!sel) return;
 
-    const tcInp = document.getElementById("pb-tc");
+    sel.innerHTML = `<option value="">-- Yeni / Manuel Personel --</option>` +
 
-    const saveBtn = document.getElementById("btn-save-pb");
+      (db.Personeller || []).map(p => `<option value="${escapeHtml(p.TC_Kimlik)}">${escapeHtml(p.Ad_Soyad)} (${escapeHtml(p.TC_Kimlik)})</option>`).join("");
 
-    if (!sel || !currentUser) return;
+    sel.onchange = function() {
+
+      const p = (db.Personeller || []).find(x => x.TC_Kimlik === this.value);
+
+      if (p) {
+
+        document.getElementById("pb-ad-soyad").value = p.Ad_Soyad;
+
+        document.getElementById("pb-tc").value = p.TC_Kimlik;
+
+        const existingPb = (db.Personel_Bilgileri || []).find(b => b.TC_Kimlik === p.TC_Kimlik || b.Ad_Soyad === p.Ad_Soyad);
+
+        if (existingPb) fillPbFormFromRecord(existingPb);
+
+      }
+
+    };
+
+  }
 
 
 
-    if (isRestrictedStaffOnPb()) {
+  function updatePbRemainingLeave() {
 
-      sel.innerHTML = `<option value="${escapeHtml(currentUser.TC_Kimlik)}">${escapeHtml(currentUser.Ad_Soyad)} (${escapeHtml(currentUser.TC_Kimlik)})</option>`;
+    const hak = Number(document.getElementById("pb-izin-hakki")?.value || 0);
 
-      sel.value = currentUser.TC_Kimlik;
+    const kul = Number(document.getElementById("pb-izin-kullanilan")?.value || 0);
 
-      sel.disabled = true;
+    const out = document.getElementById("pb-izin-kalan");
 
-      if (adInp) { adInp.value = currentUser.Ad_Soyad; adInp.readOnly = true; }
+    if (out) out.value = `${Math.max(0, hak - kul)} Gün`;
 
-      if (tcInp) { tcInp.value = currentUser.TC_Kimlik; tcInp.readOnly = true; }
+  }
 
-      if (saveBtn) saveBtn.textContent = "Düzenleme Talebi Gönder (Admin Onayına)";
 
-      fillPersonelBilgiFormByTc(currentUser.TC_Kimlik);
+
+  document.getElementById("pb-izin-hakki")?.addEventListener("input", updatePbRemainingLeave);
+
+  document.getElementById("pb-izin-kullanilan")?.addEventListener("input", updatePbRemainingLeave);
+
+
+
+  function fillPbFormFromRecord(rec) {
+
+    document.getElementById("pb-ad-soyad").value = rec.Ad_Soyad || "";
+
+    document.getElementById("pb-tc").value = rec.TC_Kimlik || "";
+
+    document.getElementById("pb-telefon").value = rec.Telefon && rec.Telefon !== "-" ? rec.Telefon : "";
+
+    document.getElementById("pb-kan").value = rec.Kan_Grubu && rec.Kan_Grubu !== "-" ? rec.Kan_Grubu : "";
+
+    document.getElementById("pb-yakini-ad").value = rec.Yakini_Ad && rec.Yakini_Ad !== "-" ? rec.Yakini_Ad : "";
+
+    document.getElementById("pb-yakini-tel").value = rec.Yakini_Tel && rec.Yakini_Tel !== "-" ? rec.Yakini_Tel : "";
+
+    document.getElementById("pb-nomex").value = rec.Nomex_Beden && rec.Nomex_Beden !== "-" ? rec.Nomex_Beden : "";
+
+    document.getElementById("pb-ayakkabi").value = rec.Ayakkabi_No && rec.Ayakkabi_No !== "-" ? rec.Ayakkabi_No : "";
+
+    document.getElementById("pb-pantolon").value = rec.Pantolon_Beden && rec.Pantolon_Beden !== "-" ? rec.Pantolon_Beden : "";
+
+    document.getElementById("pb-ceket").value = rec.Ceket_Beden && rec.Ceket_Beden !== "-" ? rec.Ceket_Beden : "";
+
+    document.getElementById("pb-tisort").value = rec.Tisort_Beden && rec.Tisort_Beden !== "-" ? rec.Tisort_Beden : "";
+
+    document.getElementById("pb-ehliyet").value = rec.Ehliyet && rec.Ehliyet !== "-" ? rec.Ehliyet : "";
+
+    document.getElementById("pb-ilkyardim-son").value = rec.Ilkyardim_Son_Tarih && rec.Ilkyardim_Son_Tarih !== "-" ? rec.Ilkyardim_Son_Tarih : "";
+
+    document.getElementById("pb-izin-hakki").value = rec.Izin_Hakki ?? 20;
+
+    document.getElementById("pb-izin-kullanilan").value = rec.Izin_Kullanilan ?? 0;
+
+    document.getElementById("pb-izin-cikis").value = rec.Izin_Cikis && rec.Izin_Cikis !== "-" ? rec.Izin_Cikis : "";
+
+    document.getElementById("pb-izin-donus").value = rec.Izin_Donus && rec.Izin_Donus !== "-" ? rec.Izin_Donus : "";
+
+    document.getElementById("pb-ek-bilgi").value = rec.Ek_Bilgiler && rec.Ek_Bilgiler !== "-" ? rec.Ek_Bilgiler : "";
+
+    updatePbRemainingLeave();
+
+  }
+
+
+
+  window.editPersonelBilgi = function(pbId) {
+
+    const rec = (db.Personel_Bilgileri || []).find(x => x.ID === pbId);
+
+    if (!rec) return;
+
+    fillPbFormFromRecord(rec);
+
+    showToast(`${rec.Ad_Soyad} bilgileri düzenleme için forma yüklendi.`);
+
+  };
+
+
+
+  window.deletePersonelBilgi = function(pbId) {
+
+    if (!isAdmin()) {
+
+      showToast("Özlük kaydı silme yetkisi yalnızca Admin içindir.");
 
       return;
 
     }
 
+    db.Personel_Bilgileri = (db.Personel_Bilgileri || []).filter(x => x.ID !== pbId);
 
+    saveDb();
 
-    sel.disabled = false;
+    syncToGas({ sheet: "Personel_Bilgileri", action: "delete", id: pbId });
 
-    if (adInp) adInp.readOnly = false;
+    renderPbTable();
 
-    if (tcInp) tcInp.readOnly = false;
+    showToast("Personel özlük kaydı silindi.");
 
-    if (saveBtn) saveBtn.textContent = "Personel Bilgilerini Kaydet";
-
-
-
-    sel.innerHTML = `<option value="">-- Yeni Kişi / Elle Giriş --</option>` +
-
-      (db.Personeller || []).map(p => `<option value="${escapeHtml(p.TC_Kimlik)}">${escapeHtml(p.Ad_Soyad)} (${escapeHtml(p.TC_Kimlik)})</option>`).join("");
-
-  }
-
-
-
-  function fillPersonelBilgiFormByTc(tc) {
-
-    const p = (db.Personeller || []).find(x => x.TC_Kimlik === tc);
-
-    const pb = (db.Personel_Bilgileri || []).find(x => x.TC_Kimlik === tc || (p && x.Ad_Soyad === p.Ad_Soyad));
-
-    if (p) {
-
-      document.getElementById("pb-ad-soyad").value = p.Ad_Soyad || "";
-
-      document.getElementById("pb-tc").value = p.TC_Kimlik || "";
-
-    }
-
-    if (pb) {
-
-      document.getElementById("pb-ad-soyad").value = pb.Ad_Soyad || (p ? p.Ad_Soyad : "");
-
-      document.getElementById("pb-tc").value = pb.TC_Kimlik || (p ? p.TC_Kimlik : "");
-
-      document.getElementById("pb-telefon").value = pb.Telefon && pb.Telefon !== "-" ? pb.Telefon : "";
-
-      document.getElementById("pb-kan").value = pb.Kan_Grubu && pb.Kan_Grubu !== "-" ? pb.Kan_Grubu : "";
-
-      document.getElementById("pb-yakini-ad").value = pb.Yakini_Ad && pb.Yakini_Ad !== "-" ? pb.Yakini_Ad : "";
-
-      document.getElementById("pb-yakini-tel").value = pb.Yakini_Tel && pb.Yakini_Tel !== "-" ? pb.Yakini_Tel : "";
-
-      document.getElementById("pb-nomex").value = pb.Nomex_Beden && pb.Nomex_Beden !== "-" ? pb.Nomex_Beden : "";
-
-      document.getElementById("pb-ayakkabi").value = pb.Ayakkabi_No && pb.Ayakkabi_No !== "-" ? pb.Ayakkabi_No : "";
-
-      document.getElementById("pb-pantolon").value = pb.Pantolon_Beden && pb.Pantolon_Beden !== "-" ? pb.Pantolon_Beden : "";
-
-      document.getElementById("pb-ceket").value = pb.Ceket_Beden && pb.Ceket_Beden !== "-" ? pb.Ceket_Beden : "";
-
-      document.getElementById("pb-tisort").value = pb.Tisort_Beden && pb.Tisort_Beden !== "-" ? pb.Tisort_Beden : "";
-
-      document.getElementById("pb-ehliyet").value = pb.Ehliyet && pb.Ehliyet !== "-" ? pb.Ehliyet : "";
-
-      document.getElementById("pb-ilkyardim-son").value = pb.Ilkyardim_Son_Tarih && pb.Ilkyardim_Son_Tarih !== "-" ? pb.Ilkyardim_Son_Tarih : "";
-
-      document.getElementById("pb-izin-hakki").value = pb.Izin_Hakki ?? 20;
-
-      document.getElementById("pb-izin-kullanilan").value = pb.Izin_Kullanilan ?? 0;
-
-      document.getElementById("pb-izin-cikis").value = pb.Izin_Cikis && pb.Izin_Cikis !== "-" ? pb.Izin_Cikis : "";
-
-      document.getElementById("pb-izin-donus").value = pb.Izin_Donus && pb.Izin_Donus !== "-" ? pb.Izin_Donus : "";
-
-      document.getElementById("pb-ek-bilgi").value = pb.Ek_Bilgiler && pb.Ek_Bilgiler !== "-" ? pb.Ek_Bilgiler : "";
-
-    }
-
-    calcRemainingLeave();
-
-  }
-
-
-
-  document.getElementById("pb-personel-select")?.addEventListener("change", function() {
-
-    if (this.value) {
-
-      fillPersonelBilgiFormByTc(this.value);
-
-    } else {
-
-      document.getElementById("form-personel-bilgi").reset();
-
-      document.getElementById("pb-izin-hakki").value = 20;
-
-      document.getElementById("pb-izin-kullanilan").value = 0;
-
-      calcRemainingLeave();
-
-    }
-
-  });
+  };
 
 
 
@@ -10038,19 +10276,21 @@ function doPost(e) {
 
     e.preventDefault();
 
-    const kalan = calcRemainingLeave();
+    const adSoyad = document.getElementById("pb-ad-soyad").value.trim();
 
-    const adSoyad = isRestrictedStaffOnPb() ? currentUser.Ad_Soyad : document.getElementById("pb-ad-soyad").value.trim();
+    const tc = document.getElementById("pb-tc").value.trim();
 
-    const tc = isRestrictedStaffOnPb() ? currentUser.TC_Kimlik : document.getElementById("pb-tc").value.trim();
+    const hak = Number(document.getElementById("pb-izin-hakki").value || 0);
 
-    const existing = (db.Personel_Bilgileri || []).find(x => x.TC_Kimlik === tc || x.Ad_Soyad === adSoyad);
+    const kul = Number(document.getElementById("pb-izin-kullanilan").value || 0);
+
+    const kalan = Math.max(0, hak - kul);
 
 
 
-    const rec = {
+    const record = {
 
-      ID: existing ? existing.ID : ("PB-" + String(Date.now()).slice(-4)),
+      ID: "PB-" + (tc ? tc.slice(-4) : String(Date.now()).slice(-4)),
 
       Ad_Soyad: adSoyad,
 
@@ -10078,9 +10318,9 @@ function doPost(e) {
 
       Ilkyardim_Son_Tarih: document.getElementById("pb-ilkyardim-son").value || "-",
 
-      Izin_Hakki: Number(document.getElementById("pb-izin-hakki").value) || 0,
+      Izin_Hakki: hak,
 
-      Izin_Kullanilan: Number(document.getElementById("pb-izin-kullanilan").value) || 0,
+      Izin_Kullanilan: kul,
 
       Izin_Cikis: document.getElementById("pb-izin-cikis").value || "-",
 
@@ -10094,11 +10334,27 @@ function doPost(e) {
 
 
 
-    if (isRestrictedStaffOnPb()) {
+    if (isAdmin()) {
+
+      const idx = db.Personel_Bilgileri.findIndex(x => x.TC_Kimlik === tc || x.Ad_Soyad === adSoyad);
+
+      if (idx >= 0) db.Personel_Bilgileri[idx] = record;
+
+      else db.Personel_Bilgileri.unshift(record);
+
+      saveDb();
+
+      syncToGas({ sheet: "Personel_Bilgileri", action: "upsert", row: record });
+
+      renderPbTable();
+
+      showToast(`${adSoyad} özlük ve izin bilgileri kaydedildi.`);
+
+    } else {
 
       const req = {
 
-        Talep_ID: "PBR-" + Math.floor(100000 + Math.random() * 900000),
+        Talep_ID: "PBT-" + Math.floor(100000 + Math.random() * 900000),
 
         Tarih_Saat: formatNowTr(),
 
@@ -10106,9 +10362,9 @@ function doPost(e) {
 
         Talep_TC: currentUser.TC_Kimlik,
 
-        Degisiklik_Ozeti: `${adSoyad} özlük/izin güncelleme talebi (Kan: ${rec.Kan_Grubu}, Kalan İzin: ${kalan} gün)`,
+        Degisiklik_Ozeti: `${adSoyad} özlük/izin güncelleme talebi (Kalan İzin: ${kalan} gün)`,
 
-        Yeni_Kayit: rec,
+        Yeni_Kayit: record,
 
         Durum: "Beklemede"
 
@@ -10116,43 +10372,21 @@ function doPost(e) {
 
       db.Personel_Bilgi_Talepleri.unshift(req);
 
-      addNotification("Özlük Düzenleme Talebi", `${currentUser.Ad_Soyad} özlük bilgisi güncelleme talebi gönderdi.`, "TUMU");
+      addNotification("Özlük Düzenleme Talebi", `${currentUser.Ad_Soyad}, ${adSoyad} için özlük/izin güncelleme talebi gönderdi.`, "TUMU");
 
       saveDb();
 
-      renderAll();
+      renderDeleteRequests();
 
-      showToast("Özlük güncelleme talebiniz Admin onayına gönderildi.");
-
-      return;
+      showToast("Değişiklik talebiniz Admin onayına gönderildi.");
 
     }
-
-
-
-    const idx = db.Personel_Bilgileri.findIndex(x => x.TC_Kimlik === tc || x.Ad_Soyad === adSoyad);
-
-    if (idx >= 0) db.Personel_Bilgileri[idx] = rec;
-
-    else db.Personel_Bilgileri.unshift(rec);
-
-
-
-    saveDb();
-
-    syncToGas({ sheet: "Personel_Bilgileri", action: "upsert", row: rec });
-
-    renderPersonelBilgiTable();
-
-    renderDeleteRequests();
-
-    showToast(`${adSoyad} özlük, kıyafet ve izin bilgileri kaydedildi.`);
 
   });
 
 
 
-  function renderPersonelBilgiTable() {
+  function renderPbTable() {
 
     const tbody = document.getElementById("tbody-pb");
 
@@ -10160,45 +10394,35 @@ function doPost(e) {
 
     const q = (document.getElementById("search-pb")?.value || "").toLowerCase();
 
-    const list = isRestrictedStaffOnPb()
+    const rows = (db.Personel_Bilgileri || []).filter(r => {
 
-      ? (db.Personel_Bilgileri || []).filter(r => String(r.TC_Kimlik) === String(currentUser.TC_Kimlik) || r.Ad_Soyad === currentUser.Ad_Soyad)
+      if (!currentUser) return false;
 
-      : (db.Personel_Bilgileri || []);
+      if (!isAdmin() && String(r.TC_Kimlik) !== String(currentUser.TC_Kimlik) && String(r.Ad_Soyad) !== String(currentUser.Ad_Soyad)) {
 
+        return false;
 
+      }
 
-    const rows = list.filter(r =>
+      const hay = `${r.Ad_Soyad} ${r.TC_Kimlik} ${r.Kan_Grubu} ${r.Ehliyet} ${r.Ek_Bilgiler}`.toLowerCase();
 
-      !q || `${r.Ad_Soyad} ${r.TC_Kimlik} ${r.Kan_Grubu} ${r.Ehliyet} ${r.Ek_Bilgiler}`.toLowerCase().includes(q)
+      return !q || hay.includes(q);
 
-    );
+    });
 
 
 
     tbody.innerHTML = rows.map(r => {
 
-      const kiyafet = [
+      const canDirectEdit = isAdmin();
 
-        r.Nomex_Beden && r.Nomex_Beden !== "-" ? `Nomex: ${r.Nomex_Beden}` : "",
+      const editBtn = `<button type="button" class="btn btn-sm btn-warning" onclick="editPersonelBilgi('${escapeHtml(r.ID)}')">Düzenle</button>`;
 
-        r.Ayakkabi_No && r.Ayakkabi_No !== "-" ? `Ayakkabı: ${r.Ayakkabi_No}` : "",
+      const delBtn = canDirectEdit
 
-        r.Pantolon_Beden && r.Pantolon_Beden !== "-" ? `Pantolon: ${r.Pantolon_Beden}` : "",
+        ? `<button type="button" class="btn btn-sm btn-danger" onclick="deletePersonelBilgi('${escapeHtml(r.ID)}')">Sil</button>`
 
-        r.Ceket_Beden && r.Ceket_Beden !== "-" ? `Ceket: ${r.Ceket_Beden}` : "",
-
-        r.Tisort_Beden && r.Tisort_Beden !== "-" ? `Tişört: ${r.Tisort_Beden}` : ""
-
-      ].filter(Boolean).join(" • ") || "-";
-
-
-
-      const belge = `Ehliyet: ${escapeHtml(r.Ehliyet || "-")}<br><span style="color:var(--muted)">İlk Yardım Son: ${escapeHtml(r.Ilkyardim_Son_Tarih || "-")}</span>`;
-
-      const izinTarih = `${escapeHtml(r.Izin_Cikis || "-")} → ${escapeHtml(r.Izin_Donus || "-")}`;
-
-      const canDirectEdit = !isRestrictedStaffOnPb();
+        : `<button type="button" class="btn btn-sm btn-outline" onclick="editPersonelBilgi('${escapeHtml(r.ID)}')">Düzenleme Talebi</button>`;
 
 
 
@@ -10208,215 +10432,65 @@ function doPost(e) {
 
           <td><strong>${escapeHtml(r.Ad_Soyad)}</strong><br><span style="color:var(--muted)">${escapeHtml(r.TC_Kimlik)}</span></td>
 
-          <td>${escapeHtml(r.Telefon || "-")}<br><span class="badge badge-danger">${escapeHtml(r.Kan_Grubu || "-")}</span></td>
+          <td>${escapeHtml(r.Telefon)}<br><span class="badge badge-danger">${escapeHtml(r.Kan_Grubu)}</span></td>
 
-          <td>${escapeHtml(r.Yakini_Ad || "-")}<br><span style="color:var(--muted)">${escapeHtml(r.Yakini_Tel || "-")}</span></td>
+          <td>${escapeHtml(r.Yakini_Ad)}<br><span style="color:var(--muted)">${escapeHtml(r.Yakini_Tel)}</span></td>
 
-          <td>${escapeHtml(kiyafet)}</td>
+          <td>Nomex: <b>${escapeHtml(r.Nomex_Beden)}</b><br>Ayakkabı: <b>${escapeHtml(r.Ayakkabi_No)}</b><br>Pant: ${escapeHtml(r.Pantolon_Beden)} • Cek: ${escapeHtml(r.Ceket_Beden)} • Tiş: ${escapeHtml(r.Tisort_Beden)}</td>
 
-          <td>${belge}</td>
+          <td>Ehliyet: <b>${escapeHtml(r.Ehliyet)}</b><br>İlk Yardım: ${escapeHtml(r.Ilkyardim_Son_Tarih)}</td>
 
-          <td>${izinTarih}</td>
+          <td>${escapeHtml(r.Izin_Cikis)} → ${escapeHtml(r.Izin_Donus)}</td>
 
-          <td><span class="badge badge-success">${escapeHtml(String(r.Kalan_Izin ?? 0))} Gün</span> <span style="color:var(--muted)">(${escapeHtml(String(r.Izin_Kullanilan ?? 0))}/${escapeHtml(String(r.Izin_Hakki ?? 20))})</span></td>
+          <td><span class="badge badge-success">${escapeHtml(String(r.Kalan_Izin ?? 0))} Gün</span></td>
 
-          <td>${escapeHtml(r.Ek_Bilgiler || "-")}</td>
+          <td>${escapeHtml(r.Ek_Bilgiler)}</td>
 
-          <td class="action-btns">
-
-            ${canDirectEdit ? `<button type="button" class="btn btn-sm btn-warning" onclick="editPersonelBilgi('${escapeHtml(r.TC_Kimlik)}')">Düzenle</button>` : `<span style="color:var(--muted); font-size:11px;">Sol panelden talep</span>`}
-
-          </td>
+          <td class="action-btns">${editBtn}${delBtn}</td>
 
         </tr>
 
       `;
 
-    }).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Henüz özlük kaydı bulunmuyor.</td></tr>`;
+    }).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Kayıt bulunamadı.</td></tr>`;
 
   }
 
 
 
-  window.editPersonelBilgi = function(tc) {
+  document.getElementById("search-pb")?.addEventListener("input", renderPbTable);
 
-    if (isRestrictedStaffOnPb()) {
 
-      showToast("Özlük bilgilerinizi sol formdan düzenleyip Admin onayına gönderebilirsiniz.");
 
-      return;
+  const TANIM_CATEGORY_LABELS = {
 
-    }
+    Olay_Turu: "Olay Türleri",
 
-    const sel = document.getElementById("pb-personel-select");
+    Birim: "Genel Birimler / Bölgeler",
 
-    if (sel) sel.value = tc;
+    Hidrant_Birim: "Hidrant Bölge / Birimleri",
 
-    fillPersonelBilgiFormByTc(tc);
+    YSC_Birim: "YSC Birim / Bölgeleri",
 
-    document.getElementById("form-personel-bilgi")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    Plaka: "Araç Plakaları",
 
-    showToast("Personel özlük bilgileri forma yüklendi.");
+    Hidrant_Tesis_Turu: "Hidrant Tesis Türleri",
+
+    Hidrant_Durum: "Hidrant Durumları",
+
+    YSC_Tur: "YSC Cihaz Türleri",
+
+    YSC_KG: "YSC Kapasite (KG)",
+
+    YSC_Durum: "YSC Durumları",
+
+    Egitim_Durum: "Eğitim Durumları"
 
   };
 
 
 
-  document.getElementById("search-pb")?.addEventListener("input", renderPersonelBilgiTable);
-
-
-
-  function fillEquipFormForEdit(equipId) {
-
-    const eq = (db.Ekipmanlar || []).find(x => x.ID === equipId);
-
-    if (!eq) return;
-
-    document.getElementById("equip-name").value = eq.Malzeme_Adi || "";
-
-    document.getElementById("equip-plate").value = eq.Arac_Plakasi || "";
-
-    document.getElementById("equip-qty").value = eq.Adet || 1;
-
-    document.getElementById("equip-loc").value = eq.Yeri || "";
-
-    document.getElementById("form-equip").dataset.editingId = equipId;
-
-    const submitBtn = document.querySelector("#form-equip button[type='submit']");
-
-    if (submitBtn) submitBtn.textContent = "Ekipman Değişikliğini Kaydet";
-
-    showToast(`${eq.Malzeme_Adi} düzenleme için forma yüklendi.`);
-
-  }
-
-
-
-  const equipFormEl = document.getElementById("form-equip");
-
-  const equipFormClone = equipFormEl.cloneNode(true);
-
-  equipFormEl.parentNode.replaceChild(equipFormClone, equipFormEl);
-
-
-
-  document.getElementById("equip-name")?.addEventListener("input", renderEquipmentAnalytics);
-
-  document.getElementById("form-equip").addEventListener("submit", function(e) {
-
-    e.preventDefault();
-
-    const editingId = this.dataset.editingId;
-
-    if (editingId) {
-
-      const idx = db.Ekipmanlar.findIndex(x => x.ID === editingId);
-
-      if (idx >= 0) {
-
-        db.Ekipmanlar[idx] = Object.assign({}, db.Ekipmanlar[idx], {
-
-          Malzeme_Adi: document.getElementById("equip-name").value.trim(),
-
-          Arac_Plakasi: document.getElementById("equip-plate").value,
-
-          Yeri: document.getElementById("equip-loc").value.trim(),
-
-          Adet: Number(document.getElementById("equip-qty").value) || 1,
-
-          Degistirilme_Tarihi: formatNowTr()
-
-        });
-
-        saveDb();
-
-        syncToGas({ sheet: "Ekipmanlar", action: "upsert", row: db.Ekipmanlar[idx] });
-
-        showToast("Ekipman kaydı güncellendi.");
-
-      }
-
-      delete this.dataset.editingId;
-
-      const submitBtn = this.querySelector("button[type='submit']");
-
-      if (submitBtn) submitBtn.textContent = "Ekipmanı Kaydet";
-
-      this.reset();
-
-      renderAll();
-
-      return;
-
-    }
-
-
-
-    const row = Object.assign({
-
-      ID: nextId("EKP", db.Ekipmanlar),
-
-      Malzeme_Adi: document.getElementById("equip-name").value.trim(),
-
-      Arac_Plakasi: document.getElementById("equip-plate").value,
-
-      Yeri: document.getElementById("equip-loc").value.trim(),
-
-      Adet: Number(document.getElementById("equip-qty").value) || 1,
-
-      Ekleyen_Personel: currentUser.Ad_Soyad,
-
-      Kayit_Tarihi: formatNowTr(),
-
-      Degistirilme_Tarihi: "-"
-
-    }, collectCustomFieldValues("Ekipmanlar"));
-
-
-
-    db.Ekipmanlar.unshift(row);
-
-    saveDb();
-
-    syncToGas({ sheet: "Ekipmanlar", action: "upsert", row });
-
-    this.reset();
-
-    renderAll();
-
-    showToast(`${row.Malzeme_Adi} envantere eklendi.`);
-
-  });
-
-
-
-  window.goToHydrantOnMap = function(hydId) {
-
-    const h = (db.Hidrantlar || []).find(x => x.ID === hydId);
-
-    if (!h) return;
-
-    initHydrantMap();
-
-    const coords = parseLatLng(h.Konum_Lat_Lng);
-
-    if (coords && hydrantMap) {
-
-      hydrantMap.setView(coords, 16);
-
-      renderHydrantMapMarkers();
-
-    }
-
-    const routeUrl = buildDirectionsUrl(h.Konum_Lat_Lng);
-
-    window.open(routeUrl, "_blank", "noopener");
-
-  };
-
-
-
-  function populateAdminTanimDropdowns() {
+  function syncAdminTanimControls() {
 
     ensureTanimStructure();
 
@@ -10428,67 +10502,43 @@ function doPost(e) {
 
 
 
-    const categories = [
+    const currentCat = catSel.value && db.Tanimlar[catSel.value] ? catSel.value : "Olay_Turu";
 
-      { key: "Olay_Turu", label: "Olay Türü" },
+    catSel.innerHTML = Object.keys(TANIM_CATEGORY_LABELS).map(key =>
 
-      { key: "Hidrant_Birim", label: "Hidrant Bölge / Birim" },
+      `<option value="${key}" ${key === currentCat ? "selected" : ""}>${escapeHtml(TANIM_CATEGORY_LABELS[key])}</option>`
 
-      { key: "YSC_Birim", label: "YSC Birim / Bölge" },
-
-      { key: "Plaka", label: "Araç Plakası" },
-
-      { key: "YSC_Tur", label: "YSC Cihaz Türü" },
-
-      { key: "YSC_KG", label: "YSC Kapasite (KG)" },
-
-      { key: "YSC_Durum", label: "YSC Durum" },
-
-      { key: "Hidrant_Tesis_Turu", label: "Hidrant Tesis Türü" },
-
-      { key: "Hidrant_Durum", label: "Hidrant Durumu" },
-
-      { key: "Egitim_Durum", label: "Eğitim Durumu" }
-
-    ];
+    ).join("");
 
 
 
-    const prevCat = catSel.value || "Olay_Turu";
-
-    catSel.innerHTML = categories.map(c => `<option value="${c.key}">${c.label}</option>`).join("");
-
-    catSel.value = categories.some(c => c.key === prevCat) ? prevCat : "Olay_Turu";
-
-
-
-    const items = db.Tanimlar[catSel.value] || [];
+    const items = Array.isArray(db.Tanimlar[currentCat]) ? db.Tanimlar[currentCat] : [];
 
     delSel.innerHTML = items.length
 
-      ? items.map(it => `<option value="${escapeHtml(it)}">${escapeHtml(it)}</option>`).join("")
+      ? items.map(val => `<option value="${escapeHtml(val)}">${escapeHtml(val)}</option>`).join("")
 
-      : `<option value="">Kayıtlı içerik yok</option>`;
+      : `<option value="">Kayıtlı değer yok</option>`;
 
   }
 
 
 
-  document.getElementById("admin-tanim-category-select")?.addEventListener("change", populateAdminTanimDropdowns);
+  document.getElementById("admin-tanim-category-select")?.addEventListener("change", syncAdminTanimControls);
 
 
 
-  document.getElementById("btn-admin-tanim-add")?.addEventListener("click", function() {
+  document.getElementById("btn-admin-tanim-add")?.addEventListener("click", () => {
 
     if (!isAdmin()) return;
 
     ensureTanimStructure();
 
-    const catKey = document.getElementById("admin-tanim-category-select").value;
+    const cat = document.getElementById("admin-tanim-category-select").value;
 
     const inp = document.getElementById("admin-tanim-add-input");
 
-    const val = inp.value.trim();
+    const val = (inp.value || "").trim();
 
     if (!val) {
 
@@ -10498,77 +10548,79 @@ function doPost(e) {
 
     }
 
-    if (!Array.isArray(db.Tanimlar[catKey])) db.Tanimlar[catKey] = [];
+    if (!Array.isArray(db.Tanimlar[cat])) db.Tanimlar[cat] = [];
 
-    if (!db.Tanimlar[catKey].includes(val)) {
+    if (!db.Tanimlar[cat].includes(val)) {
 
-      db.Tanimlar[catKey].push(val);
+      db.Tanimlar[cat].push(val);
 
-      if (catKey === "Hidrant_Birim" || catKey === "YSC_Birim") {
+    }
 
-        if (!Array.isArray(db.Tanimlar.Birim)) db.Tanimlar.Birim = [];
+    if (cat === "Birim") {
 
-        if (!db.Tanimlar.Birim.includes(val)) db.Tanimlar.Birim.push(val);
+      if (!db.Tanimlar.Hidrant_Birim.includes(val)) db.Tanimlar.Hidrant_Birim.push(val);
 
-      }
-
-      saveDb();
-
-      syncToGas({ sheet: "Tanimlar", action: "upsert", row: { ID: catKey, Kategori: catKey, Degerler: db.Tanimlar[catKey].join(" | ") } });
-
-      populateSelects();
-
-      populateAdminTanimDropdowns();
-
-      syncEduTrainerSelect();
-
-      showToast(`"${val}" tanımlara eklendi.`);
+      if (!db.Tanimlar.YSC_Birim.includes(val)) db.Tanimlar.YSC_Birim.push(val);
 
     }
 
     inp.value = "";
 
+    saveDb();
+
+    populateSelects();
+
+    syncAdminTanimControls();
+
+    renderAll();
+
+    showToast(`"${val}" tanımı eklendi.`);
+
   });
 
 
 
-  document.getElementById("btn-admin-tanim-delete")?.addEventListener("click", function() {
+  document.getElementById("btn-admin-tanim-delete")?.addEventListener("click", () => {
 
     if (!isAdmin()) return;
 
     ensureTanimStructure();
 
-    const catKey = document.getElementById("admin-tanim-category-select").value;
+    const cat = document.getElementById("admin-tanim-category-select").value;
 
     const delSel = document.getElementById("admin-tanim-delete-select");
 
     const val = delSel.value;
 
-    if (!val) return;
+    if (!val) {
 
-    db.Tanimlar[catKey] = (db.Tanimlar[catKey] || []).filter(x => x !== val);
+      showToast("Silinecek bir değer seçin.");
+
+      return;
+
+    }
+
+    db.Tanimlar[cat] = (db.Tanimlar[cat] || []).filter(item => item !== val);
 
     saveDb();
 
-    syncToGas({ sheet: "Tanimlar", action: "upsert", row: { ID: catKey, Kategori: catKey, Degerler: db.Tanimlar[catKey].join(" | ") } });
-
     populateSelects();
 
-    populateAdminTanimDropdowns();
+    syncAdminTanimControls();
 
-    syncEduTrainerSelect();
+    renderAll();
 
-    showToast(`"${val}" tanımlardan silindi.`);
+    showToast(`"${val}" tanımı silindi.`);
 
   });
 
 
 
-  const origRenderAll = renderAll;
+  const _origRenderAll = renderAll;
 
   renderAll = function() {
 
-    origRenderAll();
+    _origRenderAll();
 
     renderLogStaffStats();
 
@@ -10578,15 +10630,15 @@ function doPost(e) {
 
     renderEquipmentAnalytics();
 
-    syncEduTrainerSelect();
+    populateTrainerSelect();
 
-    populatePersonelBilgiSelect();
+    populatePbStaffSelect();
 
-    calcRemainingLeave();
+    updatePbRemainingLeave();
 
-    renderPersonelBilgiTable();
+    renderPbTable();
 
-    populateAdminTanimDropdowns();
+    syncAdminTanimControls();
 
     (db.TabConfig || []).forEach(t => {
 
