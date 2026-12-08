@@ -4486,7 +4486,7 @@
 
   const GAS_URL_KEY = "AOSB_ITFAIYE_GAS_URL";
 
-  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzRC0I8RUCt9GoQnZJIZg-f-GTMrxR4UanlXOBw8XWyO-pT0weuNBU2IiRp-w3rjC5cMg/exec";
+  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwK2WN1aPpcTiQF5XD85A92-puhZ4r7KkQYiM-ZS4OQSmqORZmnfLy9k1LHLijiD_bxeg/exec";
 
   const ADMIN_WHATSAPP_PHONE = "905323943946";
 
@@ -4539,6 +4539,8 @@
     EquipNameCorrections: {},
 
     IgnoredEquipTypos: [],
+
+    DeletedIds: {},
 
     Notifications: [
 
@@ -4796,6 +4798,10 @@
 
           merged[key] = parsed[key];
 
+        } else if (key === "Silme_Talepleri" && Array.isArray(parsed[key])) {
+
+          merged[key] = parsed[key];
+
         }
 
       } else if (typeof DEFAULT_DB[key] === "object" && DEFAULT_DB[key] !== null) {
@@ -4909,6 +4915,48 @@
 
 
     return merged;
+
+  }
+
+
+
+  function recordDeletedId(sheetName, idVal) {
+
+    if (!sheetName || !idVal) return;
+
+    if (!DB.DeletedIds || typeof DB.DeletedIds !== "object") DB.DeletedIds = {};
+
+    if (!Array.isArray(DB.DeletedIds[sheetName])) DB.DeletedIds[sheetName] = [];
+
+    const sId = String(idVal).trim();
+
+    if (!DB.DeletedIds[sheetName].includes(sId)) {
+
+      DB.DeletedIds[sheetName].push(sId);
+
+    }
+
+  }
+
+
+
+  function clearDeletedId(sheetName, idVal) {
+
+    if (!DB.DeletedIds || !Array.isArray(DB.DeletedIds[sheetName])) return;
+
+    const sId = String(idVal).trim();
+
+    DB.DeletedIds[sheetName] = DB.DeletedIds[sheetName].filter(x => String(x).trim() !== sId);
+
+  }
+
+
+
+  function isDeletedId(sheetName, idVal) {
+
+    if (!DB.DeletedIds || !Array.isArray(DB.DeletedIds[sheetName])) return false;
+
+    return DB.DeletedIds[sheetName].includes(String(idVal).trim());
 
   }
 
@@ -6176,6 +6224,8 @@
 
         };
 
+        clearDeletedId(tabId, newRec.ID);
+
         DB[tabId].unshift(newRec);
 
         saveDB();
@@ -6202,17 +6252,23 @@
 
       const rec = DB[tabId].find(x => x.ID === id);
 
-      requestDeletionOrApproval("Silme", tabId, id, rec ? rec.Baslik : id, () => {
+      requestDeletionOrApproval("Silme", tabId, id, rec ? rec.Baslik : id, async () => {
+
+        recordDeletedId(tabId, id);
 
         DB[tabId] = DB[tabId].filter(x => x.ID !== id);
 
         saveDB();
+
+        await pushRecordToGas(tabId, "delete", { id });
 
       });
 
       return;
 
     }
+
+    recordDeletedId(tabId, id);
 
     DB[tabId] = DB[tabId].filter(x => x.ID !== id);
 
@@ -6772,6 +6828,8 @@
 
       } else if (Array.isArray(DB[t.Sekme])) {
 
+        recordDeletedId(t.Sekme, t.Kayit_ID);
+
         DB[t.Sekme] = DB[t.Sekme].filter(item => item.ID !== t.Kayit_ID);
 
         await pushRecordToGas(t.Sekme, "delete", { id: t.Kayit_ID });
@@ -6814,11 +6872,15 @@
 
     if (t.Sekme === "Firmalar" && t.Talep_Turu === "Yeni Kayıt Onayı") {
 
+      recordDeletedId("Firmalar", t.Kayit_ID);
+
       DB.Firmalar = DB.Firmalar.filter(x => x.ID !== t.Kayit_ID);
 
       await pushRecordToGas("Firmalar", "delete", { id: t.Kayit_ID });
 
     } else if (t.Sekme === "Sunumlar" && t.Talep_Turu === "Yeni Kayıt Onayı") {
+
+      recordDeletedId("Sunumlar", t.Kayit_ID);
 
       DB.Sunumlar = DB.Sunumlar.filter(x => x.ID !== t.Kayit_ID);
 
@@ -7160,6 +7222,8 @@
 
         };
 
+        clearDeletedId("Firmalar", autoFirm.ID);
+
         DB.Firmalar.unshift(autoFirm);
 
         await pushRecordToGas("Firmalar", "upsert", autoFirm);
@@ -7251,6 +7315,8 @@
     };
 
 
+
+    clearDeletedId("Gunluk_Log", recId);
 
     if (isEditing) {
 
@@ -7371,6 +7437,8 @@
         }
 
       }
+
+      recordDeletedId("Gunluk_Log", id);
 
       DB.Gunluk_Log = DB.Gunluk_Log.filter(x => x.ID !== id);
 
@@ -7600,6 +7668,8 @@
 
 
 
+    clearDeletedId("Firmalar", recId);
+
     if (isEditing) {
 
       const idx = DB.Firmalar.findIndex(f => f.ID === editingId);
@@ -7685,6 +7755,8 @@
     if (!f) return;
 
     const performDel = async () => {
+
+      recordDeletedId("Firmalar", id);
 
       DB.Firmalar = DB.Firmalar.filter(x => x.ID !== id);
 
@@ -8106,9 +8178,11 @@
 
     const oldH = isEditing ? DB.Hidrantlar.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("HDR-" + String(Date.now()).slice(-5));
+
     const rec = {
 
-      ID: isEditing ? editingId : ("HDR-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Bolge: document.getElementById("hyd-region").value,
 
@@ -8137,6 +8211,8 @@
     };
 
 
+
+    clearDeletedId("Hidrantlar", recId);
 
     if (isEditing) {
 
@@ -8209,6 +8285,8 @@
     if (!h) return;
 
     const performDel = async () => {
+
+      recordDeletedId("Hidrantlar", id);
 
       DB.Hidrantlar = DB.Hidrantlar.filter(x => x.ID !== id);
 
@@ -8346,9 +8424,11 @@
 
     const oldY = isEditing ? DB.YSC_Cihazlari.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("YSC-" + String(Date.now()).slice(-5));
+
     const rec = {
 
-      ID: isEditing ? editingId : ("YSC-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Birim: document.getElementById("ysc-unit").value,
 
@@ -8373,6 +8453,8 @@
     };
 
 
+
+    clearDeletedId("YSC_Cihazlari", recId);
 
     if (isEditing) {
 
@@ -8441,6 +8523,8 @@
     if (!y) return;
 
     const performDel = async () => {
+
+      recordDeletedId("YSC_Cihazlari", id);
 
       DB.YSC_Cihazlari = DB.YSC_Cihazlari.filter(x => x.ID !== id);
 
@@ -8562,6 +8646,8 @@
 
     const oldF = isEditing ? DB.Arac_Arizalari.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("ARZ-" + String(Date.now()).slice(-5));
+
     const plate = document.getElementById("fault-plate").value;
 
     const dtVal = document.getElementById("fault-datetime").value;
@@ -8578,7 +8664,7 @@
 
     const rec = {
 
-      ID: isEditing ? editingId : ("ARZ-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Plaka: plate,
 
@@ -8603,6 +8689,8 @@
     };
 
 
+
+    clearDeletedId("Arac_Arizalari", recId);
 
     if (isEditing) {
 
@@ -8683,6 +8771,8 @@
     if (!f) return;
 
     const performDel = async () => {
+
+      recordDeletedId("Arac_Arizalari", id);
 
       DB.Arac_Arizalari = DB.Arac_Arizalari.filter(x => x.ID !== id);
 
@@ -8890,11 +8980,13 @@
 
     const oldEq = isEditing ? DB.Ekipmanlar.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("EQP-" + String(Date.now()).slice(-5));
+
 
 
     const rec = {
 
-      ID: isEditing ? editingId : ("EQP-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Malzeme_Adi: rawName,
 
@@ -8917,6 +9009,8 @@
     };
 
 
+
+    clearDeletedId("Ekipmanlar", recId);
 
     if (isEditing) {
 
@@ -8989,6 +9083,8 @@
     if (!eq) return;
 
     const performDel = async () => {
+
+      recordDeletedId("Ekipmanlar", id);
 
       DB.Ekipmanlar = DB.Ekipmanlar.filter(x => x.ID !== id);
 
@@ -9212,6 +9308,8 @@
 
     const oldAnn = isEditing ? DB.Duyurular.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("DUY-" + String(Date.now()).slice(-5));
+
 
 
     let resUrl = document.getElementById("ann-img").value.trim();
@@ -9242,7 +9340,7 @@
 
     const rec = {
 
-      ID: isEditing ? editingId : ("DUY-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Tarih_Saat: oldAnn ? oldAnn.Tarih_Saat : new Date().toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
 
@@ -9261,6 +9359,8 @@
     };
 
 
+
+    clearDeletedId("Duyurular", recId);
 
     if (isEditing) {
 
@@ -9337,6 +9437,8 @@
         await deleteDriveFileFromGas(a.Drive_File_Id);
 
       }
+
+      recordDeletedId("Duyurular", id);
 
       DB.Duyurular = DB.Duyurular.filter(x => x.ID !== id);
 
@@ -9574,6 +9676,8 @@
 
     const oldEdu = isEditing ? DB.Egitim.find(x => x.ID === editingId) : null;
 
+    const recId = isEditing ? editingId : ("EGT-" + String(Date.now()).slice(-5));
+
 
 
     const attendees = Array.from(document.querySelectorAll(".edu-att-cb:checked")).map(cb => cb.value);
@@ -9586,7 +9690,7 @@
 
     const rec = {
 
-      ID: isEditing ? editingId : ("EGT-" + String(Date.now()).slice(-5)),
+      ID: recId,
 
       Sira_No: oldEdu ? oldEdu.Sira_No : (DB.Egitim.length + 1),
 
@@ -9611,6 +9715,8 @@
     };
 
 
+
+    clearDeletedId("Egitim", recId);
 
     if (isEditing) {
 
@@ -9676,13 +9782,11 @@
 
     const attList = Array.isArray(ed.Katilimci_Personeller) ? ed.Katilimci_Personeller : String(ed.Katilimci_Personeller || "").split(",").map(s => s.trim());
 
-    const leaveList = Array.isArray(ed.Izinli_Personeller) ? ed.Izinli_Personeller : String(ed.Izinli_Personeller || "").split(",").map(s => s.trim());
+    const lvList = Array.isArray(ed.Izinli_Personeller) ? ed.Izinli_Personeller : String(ed.Izinli_Personeller || "").split(",").map(s => s.trim());
 
+    document.querySelectorAll(".edu-att-cb").forEach(cb => cb.checked = attList.includes(cb.value));
 
-
-    document.querySelectorAll(".edu-att-cb").forEach(cb => { cb.checked = attList.includes(cb.value); });
-
-    document.querySelectorAll(".edu-leave-cb").forEach(cb => { cb.checked = leaveList.includes(cb.value); });
+    document.querySelectorAll(".edu-leave-cb").forEach(cb => cb.checked = lvList.includes(cb.value));
 
     window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -9697,6 +9801,8 @@
     if (!ed) return;
 
     const performDel = async () => {
+
+      recordDeletedId("Egitim", id);
 
       DB.Egitim = DB.Egitim.filter(x => x.ID !== id);
 
@@ -9738,9 +9844,11 @@
 
       tbody.innerHTML = DB.Egitim.map((ed, idx) => {
 
-        const attStr = Array.isArray(ed.Katilimci_Personeller) ? ed.Katilimci_Personeller.join(", ") : String(ed.Katilimci_Personeller || "-");
+        const attStr = Array.isArray(ed.Katilimci_Personeller) ? ed.Katilimci_Personeller.join(", ") : String(ed.Katilimci_Personeller || "");
 
-        const leaveStr = Array.isArray(ed.Izinli_Personeller) ? ed.Izinli_Personeller.join(", ") : String(ed.Izinli_Personeller || "");
+        const lvStr = Array.isArray(ed.Izinli_Personeller) ? ed.Izinli_Personeller.join(", ") : String(ed.Izinli_Personeller || "");
+
+        const stBadge = ed.Durum === "Tamamlandı" ? "badge-success" : (ed.Durum === "Ertelendi" ? "badge-danger" : "badge-info");
 
         return `
 
@@ -9748,19 +9856,19 @@
 
             <td><strong>${escapeHtml(ed.ID)}</strong></td>
 
-            <td><strong>${idx + 1}</strong></td>
+            <td><strong>${escapeHtml(ed.Sira_No || (idx + 1))}</strong></td>
 
             <td>
 
-              <strong>${escapeHtml(ed.Egitim_Adi)}</strong> (${escapeHtml(ed.Egitim_Tarihi || "-")})<br>
+              <strong>${escapeHtml(ed.Egitim_Adi)}</strong> <span style="font-size:11px; color:var(--muted);">(${escapeHtml(ed.Egitim_Tarihi || "")})</span><br>
 
-              <span style="font-size:11px; color:var(--info);">Katılanlar: ${escapeHtml(attStr || "-")}</span>
+              <div style="font-size:11px; margin-top:3px;"><strong>Katılanlar:</strong> ${escapeHtml(attStr || "-")}</div>
 
-              ${leaveStr ? `<br><span style="font-size:11px; color:var(--warning);">İzinliler: ${escapeHtml(leaveStr)}</span>` : ""}
+              ${lvStr ? `<div style="font-size:11px; color:var(--warning);"><strong>İzinli:</strong> ${escapeHtml(lvStr)}</div>` : ""}
 
             </td>
 
-            <td>${escapeHtml(ed.Suresi || "-")}<br><span class="badge badge-success">${escapeHtml(ed.Durum || "-")}</span></td>
+            <td>${escapeHtml(ed.Suresi || "-")}<br><span class="badge ${stBadge}">${escapeHtml(ed.Durum || "-")}</span></td>
 
             <td><strong>${escapeHtml(ed.Egitimi_Veren_Personel || "-")}</strong><br><span style="font-size:11px; color:var(--muted);">${escapeHtml(ed.Aciklama || "")}</span></td>
 
@@ -9786,17 +9894,23 @@
 
 
 
-    const presBody = document.getElementById("tbody-pres");
+    const presTbody = document.getElementById("tbody-pres");
 
-    if (presBody) {
+    if (!presTbody) return;
 
-      if (DB.Sunumlar.length === 0) {
+    const visiblePres = DB.Sunumlar.filter(s => s.Onay_Durumu === "Onaylandı" || isElevatedUser() || s.Kayit_Eden_TC === currentUser.TC_Kimlik);
 
-        presBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Sunum kaydı bulunamadı.</td></tr>`;
+    if (visiblePres.length === 0) {
 
-      } else {
+      presTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Sunum bulunmuyor.</td></tr>`;
 
-        presBody.innerHTML = DB.Sunumlar.map(s => `
+    } else {
+
+      presTbody.innerHTML = visiblePres.map(s => {
+
+        const bCls = s.Onay_Durumu === "Onaylandı" ? "badge-success" : "badge-warning";
+
+        return `
 
           <tr>
 
@@ -9812,15 +9926,15 @@
 
               <div>Yayın: ${escapeHtml(s.Yayinlanma_Tarihi || s.Eklenme_Tarihi || "-")}</div>
 
-              <span class="badge ${s.Onay_Durumu === "Onaylandı" ? "badge-success" : "badge-warning"}">${escapeHtml(s.Onay_Durumu || "Onaylandı")}</span>
+              <span class="badge ${bCls}">${escapeHtml(s.Onay_Durumu || "Onaylandı")}</span>
 
             </td>
 
           </tr>
 
-        `).join("");
+        `;
 
-      }
+      }).join("");
 
     }
 
@@ -9832,7 +9946,7 @@
 
     e.preventDefault();
 
-    const needsApproval = !isElevatedUser();
+    const needsApp = !isElevatedUser();
 
     const rec = {
 
@@ -9848,7 +9962,7 @@
 
       Yayinlanma_Tarihi: document.getElementById("pres-pub-date").value || getTodayISO(),
 
-      Onay_Durumu: needsApproval ? "Onay Bekliyor" : "Onaylandı",
+      Onay_Durumu: needsApp ? "Onay Bekliyor" : "Onaylandı",
 
       Kayit_Eden: currentUser.Ad_Soyad,
 
@@ -9856,7 +9970,7 @@
 
     };
 
-
+    clearDeletedId("Sunumlar", rec.ID);
 
     DB.Sunumlar.unshift(rec);
 
@@ -9864,21 +9978,17 @@
 
     await pushRecordToGas("Sunumlar", "upsert", rec);
 
-
-
-    if (needsApproval) {
+    if (needsApp) {
 
       requestDeletionOrApproval("Yeni Kayıt Onayı", "Sunumlar", rec.ID, rec.Baslik, null);
 
     }
 
-
-
     cancelAndClearForm("form-pres", null);
 
     renderEducation();
 
-    showToast(needsApproval ? "Sunum kaydı onay için Onay Red sekmesine gönderildi." : "Sunum eklendi.");
+    showToast(needsApp ? "Sunum onay için Onay Red sekmesine gönderildi." : "Sunum eklendi.");
 
   });
 
@@ -9886,71 +9996,363 @@
 
   // ==================== MODÜL 10: BİRLEŞİK PERSONEL, ŞİFRE VE ÖZLÜK / İZİN ====================
 
+  function renderPersonellerCombinedView() {
+
+    const adminRow = document.getElementById("personel-sifre-yonetim-alani");
+
+    const staffFormCard = document.getElementById("staff-form-card");
+
+    const staffListCard = document.getElementById("staff-list-card");
+
+    const pbSelectGroup = document.getElementById("pb-personel-select-group");
+
+
+
+    if (isElevatedUser()) {
+
+      adminRow.style.display = "grid";
+
+      staffFormCard.style.display = "block";
+
+      staffListCard.style.display = "block";
+
+      if (pbSelectGroup) pbSelectGroup.style.display = "block";
+
+    } else {
+
+      adminRow.style.display = "none";
+
+      if (pbSelectGroup) pbSelectGroup.style.display = "none";
+
+      if (currentUser) fillPersonelBilgiFormByUser(currentUser);
+
+    }
+
+
+
+    renderStaffTable();
+
+    renderPersonelBilgileriTable();
+
+  }
+
+
+
+  function renderStaffTable() {
+
+    const tbody = document.getElementById("tbody-staff");
+
+    if (!tbody) return;
+
+    tbody.innerHTML = DB.Personeller.map(p => {
+
+      const canSeeSecret = isAdmin() || p.TC_Kimlik === currentUser.TC_Kimlik;
+
+      const tempBadge = (p.Sureli_Yetki && Date.now() < Number(p.Sureli_Yetki.expiresAt || 0))
+
+        ? `<span class="badge badge-warning">1 Saat (${escapeHtml(getTabLabel(p.Sureli_Yetki.tabId))})</span>`
+
+        : "";
+
+      return `
+
+        <tr>
+
+          <td><strong>${escapeHtml(p.ID)}</strong></td>
+
+          <td>${escapeHtml(p.TC_Kimlik)}</td>
+
+          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong><br><span style="font-size:11px; color:var(--muted);">${escapeHtml(p.Gorev_Unvan)}</span></td>
+
+          <td><span class="badge badge-info">${escapeHtml(p.Rol)}</span> ${tempBadge}</td>
+
+          <td>
+
+            <div>Şifre: <strong>${canSeeSecret ? escapeHtml(p.Sifre) : "••••"}</strong></div>
+
+            <div style="font-size:11px; color:var(--muted);">${escapeHtml(p.Email || "Mail kayıtlı değil")}</div>
+
+          </td>
+
+          <td><span class="badge ${p.Durum === "Aktif" ? "badge-success" : "badge-danger"}">${escapeHtml(p.Durum)}</span></td>
+
+          <td>
+
+            ${isAdmin() ? `
+
+              <div class="action-btns">
+
+                <button type="button" class="btn btn-sm btn-warning" onclick="editStaffRow('${escapeHtml(p.TC_Kimlik)}')">Düzenle</button>
+
+                ${p.TC_Kimlik !== currentUser.TC_Kimlik ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteStaffRow('${escapeHtml(p.TC_Kimlik)}')">Sil</button>` : ""}
+
+              </div>
+
+            ` : `<span style="font-size:11px; color:var(--muted);">-</span>`}
+
+          </td>
+
+        </tr>
+
+      `;
+
+    }).join("");
+
+  }
+
+
+
+  window.editStaffRow = function(tc) {
+
+    if (!isAdmin()) return;
+
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
+
+    if (!p) return;
+
+    editingStaffOriginalId = p.TC_Kimlik;
+
+    document.getElementById("staff-tc").value = p.TC_Kimlik;
+
+    document.getElementById("staff-name").value = p.Ad_Soyad;
+
+    document.getElementById("staff-title").value = p.Gorev_Unvan;
+
+    document.getElementById("staff-role").value = p.Rol;
+
+    document.getElementById("staff-pass").value = p.Sifre;
+
+    document.getElementById("staff-email").value = p.Email || "";
+
+    document.getElementById("staff-status").value = p.Durum;
+
+    document.getElementById("btn-submit-staff").textContent = "Personeli Güncelle";
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+  };
+
+
+
+  window.deleteStaffRow = async function(tc) {
+
+    if (!isAdmin()) return;
+
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
+
+    if (!p) return;
+
+    if (p.TC_Kimlik === currentUser.TC_Kimlik) {
+
+      showToast("Kendi aktif hesabınızı silemezsiniz.", true);
+
+      return;
+
+    }
+
+    recordDeletedId("Personeller", p.TC_Kimlik);
+
+    recordDeletedId("Personeller", p.ID);
+
+    DB.Personeller = DB.Personeller.filter(x => String(x.TC_Kimlik) !== String(tc));
+
+    saveDB();
+
+    await pushRecordToGas("Personeller", "delete", { id: p.TC_Kimlik, tc: p.TC_Kimlik });
+
+    populateAllDropdowns();
+
+    renderPersonellerCombinedView();
+
+    showToast(`${p.Ad_Soyad} silindi.`);
+
+  };
+
+
+
+  document.getElementById("form-staff").addEventListener("submit", async (e) => {
+
+    e.preventDefault();
+
+    if (!isAdmin()) {
+
+      showToast("Personel ekleme/güncelleme yetkisi Admin'dedir.", true);
+
+      return;
+
+    }
+
+    const tc = document.getElementById("staff-tc").value.trim();
+
+    const name = document.getElementById("staff-name").value.trim();
+
+    const title = document.getElementById("staff-title").value.trim();
+
+    const role = document.getElementById("staff-role").value;
+
+    const pass = document.getElementById("staff-pass").value;
+
+    const email = document.getElementById("staff-email").value.trim();
+
+    const status = document.getElementById("staff-status").value;
+
+
+
+    if (!/^\d{11}$/.test(tc)) {
+
+      showToast("TC Kimlik No 11 haneli olmalıdır.", true);
+
+      return;
+
+    }
+
+
+
+    const existingIdx = DB.Personeller.findIndex(x => String(x.TC_Kimlik) === String(editingStaffOriginalId || tc));
+
+    const existingObj = existingIdx !== -1 ? DB.Personeller[existingIdx] : null;
+
+
+
+    const staffRec = {
+
+      ID: existingObj ? existingObj.ID : ("P-" + String(Date.now()).slice(-4)),
+
+      TC_Kimlik: tc,
+
+      Ad_Soyad: name,
+
+      Gorev_Unvan: title,
+
+      Rol: role,
+
+      Izinli_Sekmeler: existingObj ? existingObj.Izinli_Sekmeler : "Gunluk_Log,Firmalar,Hidrantlar,YSC_Cihazlari,Arac_Arizalari,Ekipmanlar,Duyurular,Egitim,Personeller",
+
+      Durum: status,
+
+      Yetkiler: existingObj ? existingObj.Yetkiler : "YOK",
+
+      Sifre: pass,
+
+      Email: email,
+
+      Profil_Foto: existingObj ? (existingObj.Profil_Foto || "") : "",
+
+      Sureli_Yetki: existingObj ? existingObj.Sureli_Yetki : null
+
+    };
+
+
+
+    clearDeletedId("Personeller", tc);
+
+    clearDeletedId("Personeller", staffRec.ID);
+
+    if (existingIdx !== -1) DB.Personeller[existingIdx] = staffRec;
+
+    else DB.Personeller.push(staffRec);
+
+
+
+    if (currentUser && currentUser.TC_Kimlik === tc) {
+
+      currentUser = { ...staffRec };
+
+      document.getElementById("active-user-name").textContent = currentUser.Ad_Soyad;
+
+      document.getElementById("active-user-role").textContent = currentUser.Rol;
+
+    }
+
+
+
+    saveDB();
+
+    await pushRecordToGas("Personeller", "upsert", staffRec);
+
+    cancelAndClearForm("form-staff", null);
+
+    populateAllDropdowns();
+
+    renderPersonellerCombinedView();
+
+    if (isAdmin()) renderAdminPanel();
+
+    showToast("Personel bilgileri kaydedildi.");
+
+  });
+
+
+
   function calculateRemainingLeave() {
 
     const hak = Number(document.getElementById("pb-izin-hakki").value || 0);
 
     const kul = Number(document.getElementById("pb-izin-kullanilan").value || 0);
 
-    const rem = Math.max(0, hak - kul);
+    const rem = hak - kul;
 
-    document.getElementById("pb-izin-kalan").value = `${rem} Gün`;
+    const out = document.getElementById("pb-izin-kalan");
 
-    return rem;
+    if (out) out.value = `${rem} Gün`;
 
   }
 
 
 
-  document.getElementById("pb-izin-hakki").addEventListener("input", calculateRemainingLeave);
+  ["pb-izin-hakki", "pb-izin-kullanilan"].forEach(id => {
 
-  document.getElementById("pb-izin-kullanilan").addEventListener("input", calculateRemainingLeave);
+    const el = document.getElementById(id);
+
+    if (el) el.addEventListener("input", calculateRemainingLeave);
+
+  });
 
 
 
-  function fillPersonelBilgiFormByUser(userObj) {
+  function fillPersonelBilgiFormByUser(user) {
 
-    if (!userObj) return;
+    if (!user) return;
 
-    const existingPb = DB.Personel_Bilgileri.find(p => String(p.TC_Kimlik) === String(userObj.TC_Kimlik) || normalizeTurkish(p.Ad_Soyad) === normalizeTurkish(userObj.Ad_Soyad));
+    const found = DB.Personel_Bilgileri.find(p => String(p.TC_Kimlik) === String(user.TC_Kimlik) || normalizeTurkish(p.Ad_Soyad) === normalizeTurkish(user.Ad_Soyad));
 
-    document.getElementById("pb-ad-soyad").value = existingPb ? existingPb.Ad_Soyad : (userObj.Ad_Soyad || "");
+    document.getElementById("pb-ad-soyad").value = found ? found.Ad_Soyad : user.Ad_Soyad;
 
-    document.getElementById("pb-tc").value = existingPb ? existingPb.TC_Kimlik : (userObj.TC_Kimlik || "");
+    document.getElementById("pb-tc").value = found ? found.TC_Kimlik : user.TC_Kimlik;
 
-    document.getElementById("pb-telefon").value = existingPb ? (existingPb.Telefon || "") : "";
+    document.getElementById("pb-telefon").value = found ? (found.Telefon || "") : "";
 
-    document.getElementById("pb-kan").value = existingPb ? (existingPb.Kan_Grubu || "") : "";
+    document.getElementById("pb-kan").value = found ? (found.Kan_Grubu || "") : "";
 
-    document.getElementById("pb-yakini-ad").value = existingPb ? (existingPb.Yakini_Ad || "") : "";
+    document.getElementById("pb-yakini-ad").value = found ? (found.Yakini_Ad || "") : "";
 
-    document.getElementById("pb-yakini-tel").value = existingPb ? (existingPb.Yakini_Tel || "") : "";
+    document.getElementById("pb-yakini-tel").value = found ? (found.Yakini_Tel || "") : "";
 
-    document.getElementById("pb-nomex").value = existingPb ? (existingPb.Nomex_Beden || "") : "";
+    document.getElementById("pb-nomex").value = found ? (found.Nomex_Beden || "") : "";
 
-    document.getElementById("pb-ayakkabi").value = existingPb ? (existingPb.Ayakkabi_No || "") : "";
+    document.getElementById("pb-ayakkabi").value = found ? (found.Ayakkabi_No || "") : "";
 
-    document.getElementById("pb-pantolon").value = existingPb ? (existingPb.Pantolon_Beden || "") : "";
+    document.getElementById("pb-pantolon").value = found ? (found.Pantolon_Beden || "") : "";
 
-    document.getElementById("pb-ceket").value = existingPb ? (existingPb.Ceket_Beden || "") : "";
+    document.getElementById("pb-ceket").value = found ? (found.Ceket_Beden || "") : "";
 
-    document.getElementById("pb-tisort").value = existingPb ? (existingPb.Tisort_Beden || "") : "";
+    document.getElementById("pb-tisort").value = found ? (found.Tisort_Beden || "") : "";
 
-    document.getElementById("pb-ehliyet").value = existingPb ? (existingPb.Ehliyet || "") : "";
+    document.getElementById("pb-ehliyet").value = found ? (found.Ehliyet || "") : "";
 
-    document.getElementById("pb-ilkyardim-son").value = existingPb ? (existingPb.Ilkyardim_Son_Tarih || "") : "";
+    document.getElementById("pb-ilkyardim-son").value = found ? (found.Ilkyardim_Son_Tarih || "") : "";
 
-    document.getElementById("pb-izin-hakki").value = existingPb ? (existingPb.Izin_Hakki ?? 20) : 20;
+    document.getElementById("pb-izin-hakki").value = found ? (found.Izin_Hakki ?? 20) : 20;
 
-    document.getElementById("pb-izin-kullanilan").value = existingPb ? (existingPb.Izin_Kullanilan ?? 0) : 0;
+    document.getElementById("pb-izin-kullanilan").value = found ? (found.Izin_Kullanilan ?? 0) : 0;
 
-    document.getElementById("pb-izin-cikis").value = existingPb ? (existingPb.Izin_Cikis || "") : "";
+    document.getElementById("pb-izin-cikis").value = found ? (found.Izin_Cikis || "") : "";
 
-    document.getElementById("pb-izin-donus").value = existingPb ? (existingPb.Izin_Donus || "") : "";
+    document.getElementById("pb-izin-donus").value = found ? (found.Izin_Donus || "") : "";
 
-    document.getElementById("pb-ek-bilgi").value = existingPb ? (existingPb.Ek_Bilgiler || "") : "";
+    document.getElementById("pb-ek-bilgi").value = found ? (found.Ek_Bilgiler || "") : "";
 
-    document.getElementById("pb-oneri-aciklama").value = existingPb ? (existingPb.Oneri_Paylasim || "") : "";
+    document.getElementById("pb-oneri-aciklama").value = found ? (found.Oneri_Paylasim || "") : "";
 
     calculateRemainingLeave();
 
@@ -9972,286 +10374,6 @@
 
 
 
-  function renderPersonellerCombinedView() {
-
-    const elevated = isElevatedUser();
-
-    const sifreYonetimAlani = document.getElementById("personel-sifre-yonetim-alani");
-
-    const pbSelectGroup = document.getElementById("pb-personel-select-group");
-
-    const pbTcInput = document.getElementById("pb-tc");
-
-    const pbNameInput = document.getElementById("pb-ad-soyad");
-
-
-
-    if (sifreYonetimAlani) {
-
-      sifreYonetimAlani.style.display = elevated ? "grid" : "none";
-
-    }
-
-    if (pbSelectGroup) {
-
-      pbSelectGroup.style.display = elevated ? "block" : "none";
-
-    }
-
-
-
-    if (!elevated && currentUser) {
-
-      pbTcInput.readOnly = true;
-
-      pbNameInput.readOnly = true;
-
-      if (!document.getElementById("pb-tc").value) {
-
-        fillPersonelBilgiFormByUser(currentUser);
-
-      }
-
-    } else {
-
-      pbTcInput.readOnly = false;
-
-      pbNameInput.readOnly = false;
-
-    }
-
-
-
-    renderStaffList();
-
-    renderPersonelBilgileriTable();
-
-  }
-
-
-
-  document.getElementById("form-staff").addEventListener("submit", async (e) => {
-
-    e.preventDefault();
-
-    if (!isElevatedUser()) {
-
-      showToast("Personel ekleme ve şifre yönetimi yetkisi Admin veya Alt Admin'dedir.", true);
-
-      return;
-
-    }
-
-    const tc = document.getElementById("staff-tc").value.trim();
-
-    const name = document.getElementById("staff-name").value.trim();
-
-    const title = document.getElementById("staff-title").value.trim();
-
-    const role = document.getElementById("staff-role").value;
-
-    const pass = document.getElementById("staff-pass").value.trim();
-
-    const email = document.getElementById("staff-email").value.trim();
-
-    const status = document.getElementById("staff-status").value;
-
-
-
-    if (!/^\d{11}$/.test(tc)) {
-
-      showToast("TC Kimlik No 11 haneli olmalıdır.", true);
-
-      return;
-
-    }
-
-
-
-    const existingIdx = DB.Personeller.findIndex(p => String(p.TC_Kimlik) === tc || (editingStaffOriginalId && String(p.TC_Kimlik) === String(editingStaffOriginalId)));
-
-    const staffObj = existingIdx !== -1
-
-      ? { ...DB.Personeller[existingIdx], TC_Kimlik: tc, Ad_Soyad: name, Gorev_Unvan: title, Rol: role, Sifre: pass, Email: email, Durum: status }
-
-      : {
-
-          ID: "P-" + String(Date.now()).slice(-4),
-
-          TC_Kimlik: tc,
-
-          Ad_Soyad: name,
-
-          Gorev_Unvan: title,
-
-          Rol: role,
-
-          Izinli_Sekmeler: "Gunluk_Log,Firmalar,Hidrantlar,YSC_Cihazlari,Arac_Arizalari,Ekipmanlar,Duyurular,Egitim,Personeller",
-
-          Durum: status,
-
-          Yetkiler: role === "Admin" ? "SIL,DUZENLE" : (role === "Alt Admin" ? "DUZENLE" : "YOK"),
-
-          Sifre: pass,
-
-          Email: email,
-
-          Profil_Foto: "",
-
-          Sureli_Yetki: null
-
-        };
-
-
-
-    if (existingIdx !== -1) DB.Personeller[existingIdx] = staffObj;
-
-    else DB.Personeller.push(staffObj);
-
-
-
-    saveDB();
-
-    await pushRecordToGas("Personeller", "upsert", staffObj);
-
-    cancelAndClearForm("form-staff", null);
-
-    populateAllDropdowns();
-
-    renderStaffList();
-
-    showToast("Personel ve şifre kaydı güncellendi.");
-
-  });
-
-
-
-  window.editStaffRecord = function(tc) {
-
-    if (!isElevatedUser()) return;
-
-    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
-
-    if (!p) return;
-
-    editingStaffOriginalId = p.TC_Kimlik;
-
-    document.getElementById("staff-tc").value = p.TC_Kimlik || "";
-
-    document.getElementById("staff-name").value = p.Ad_Soyad || "";
-
-    document.getElementById("staff-title").value = p.Gorev_Unvan || "";
-
-    document.getElementById("staff-role").value = p.Rol || "Personel";
-
-    document.getElementById("staff-pass").value = p.Sifre || "";
-
-    document.getElementById("staff-email").value = p.Email || "";
-
-    document.getElementById("staff-status").value = p.Durum || "Aktif";
-
-    document.getElementById("btn-submit-staff").textContent = "Personeli Güncelle";
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
-  };
-
-
-
-  window.deleteStaffRecord = async function(tc) {
-
-    if (!isAdmin()) {
-
-      showToast("Personel silme yetkisi yalnızca Admin'dedir.", true);
-
-      return;
-
-    }
-
-    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
-
-    if (!p) return;
-
-    if (String(p.TC_Kimlik) === String(currentUser.TC_Kimlik)) {
-
-      showToast("Kendi aktif kullanıcı hesabınızı silemezsiniz.", true);
-
-      return;
-
-    }
-
-    DB.Personeller = DB.Personeller.filter(x => String(x.TC_Kimlik) !== String(tc));
-
-    saveDB();
-
-    await pushRecordToGas("Personeller", "delete", { id: tc });
-
-    populateAllDropdowns();
-
-    renderStaffList();
-
-    showToast("Personel silindi.");
-
-  };
-
-
-
-  function renderStaffList() {
-
-    const tbody = document.getElementById("tbody-staff");
-
-    if (!tbody) return;
-
-    const elevated = isElevatedUser();
-
-
-
-    tbody.innerHTML = DB.Personeller.map(p => `
-
-      <tr>
-
-        <td><strong>${escapeHtml(p.ID)}</strong></td>
-
-        <td>${escapeHtml(p.TC_Kimlik)}</td>
-
-        <td><strong>${escapeHtml(p.Ad_Soyad)}</strong><br><span style="font-size:11px; color:var(--muted);">${escapeHtml(p.Gorev_Unvan || "")}</span></td>
-
-        <td><span class="badge ${p.Rol === "Admin" ? "badge-danger" : (p.Rol === "Alt Admin" ? "badge-warning" : "badge-info")}">${escapeHtml(p.Rol)}</span></td>
-
-        <td>
-
-          ${elevated ? `<div>Şifre: <strong>${escapeHtml(p.Sifre || "-")}</strong></div>` : `<div>Şifre: ••••</div>`}
-
-          <div style="font-size:11px; color:var(--muted);">${escapeHtml(p.Email || "Mail yok")}</div>
-
-        </td>
-
-        <td><span class="badge ${p.Durum === "Aktif" ? "badge-success" : "badge-danger"}">${escapeHtml(p.Durum)}</span></td>
-
-        <td>
-
-          ${elevated ? `
-
-            <div class="action-btns">
-
-              <button type="button" class="btn btn-sm btn-warning" onclick="editStaffRecord('${escapeHtml(p.TC_Kimlik)}')">Düzenle</button>
-
-              ${isAdmin() ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteStaffRecord('${escapeHtml(p.TC_Kimlik)}')">Sil</button>` : ""}
-
-            </div>
-
-          ` : `-`}
-
-        </td>
-
-      </tr>
-
-    `).join("");
-
-  }
-
-
-
   document.getElementById("form-personel-bilgi").addEventListener("submit", async (e) => {
 
     e.preventDefault();
@@ -10260,15 +10382,15 @@
 
     const tc = document.getElementById("pb-tc").value.trim();
 
-    const hak = Number(document.getElementById("pb-izin-hakki").value || 20);
+    const hak = Number(document.getElementById("pb-izin-hakki").value || 0);
 
     const kul = Number(document.getElementById("pb-izin-kullanilan").value || 0);
 
-    const kalan = calculateRemainingLeave();
+    const kalan = hak - kul;
 
 
 
-    const pbObj = {
+    const rec = {
 
       ID: editingPbOriginalId || ("PB-" + String(Date.now()).slice(-5)),
 
@@ -10318,149 +10440,123 @@
 
 
 
-    if (!isElevatedUser()) {
+    if (isElevatedUser()) {
 
-      requestDeletionOrApproval(
+      clearDeletedId("Personel_Bilgileri", rec.ID);
 
-        "Özlük / İzin Bilgi Onayı",
+      const idx = DB.Personel_Bilgileri.findIndex(x => String(x.TC_Kimlik) === tc || normalizeTurkish(x.Ad_Soyad) === normalizeTurkish(adSoyad));
 
-        "Personel_Bilgi_Talepleri",
+      if (idx !== -1) DB.Personel_Bilgileri[idx] = { ...DB.Personel_Bilgileri[idx], ...rec };
 
-        pbObj.ID,
+      else DB.Personel_Bilgileri.push(rec);
 
-        `${pbObj.Ad_Soyad} (${pbObj.TC_Kimlik}) - Kalan İzin: ${kalan} Gün`,
+      saveDB();
 
-        null,
+      await pushRecordToGas("Personel_Bilgileri", "upsert", rec);
 
-        pbObj
+      editingPbOriginalId = null;
 
-      );
+      renderPersonelBilgileriTable();
 
-      showToast("Özlük ve izin bilgileriniz onay için Onay Red sekmesine gönderildi.");
-
-      return;
-
-    }
-
-
-
-    const idx = DB.Personel_Bilgileri.findIndex(x => String(x.TC_Kimlik) === tc || normalizeTurkish(x.Ad_Soyad) === normalizeTurkish(adSoyad));
-
-    if (idx !== -1) {
-
-      pbObj.ID = DB.Personel_Bilgileri[idx].ID || pbObj.ID;
-
-      DB.Personel_Bilgileri[idx] = pbObj;
+      showToast("Personel özlük ve izin bilgileri kaydedildi.");
 
     } else {
 
-      DB.Personel_Bilgileri.push(pbObj);
+      requestDeletionOrApproval(
+
+        "Özlük / İzin Bilgi Güncelleme",
+
+        "Personel_Bilgi_Talepleri",
+
+        rec.ID,
+
+        `${rec.Ad_Soyad} (${rec.TC_Kimlik}) - İzin Çıkış: ${rec.Izin_Cikis || "-"} / Dönüş: ${rec.Izin_Donus || "-"}`,
+
+        null,
+
+        rec
+
+      );
+
+      showToast("Bilgileriniz onay için Onay Red sekmesine gönderildi.");
 
     }
-
-
-
-    saveDB();
-
-    await pushRecordToGas("Personel_Bilgileri", "upsert", pbObj);
-
-    cancelAndClearForm("form-personel-bilgi", null);
-
-    renderPersonelBilgileriTable();
-
-    showToast("Personel özlük ve izin bilgileri kaydedildi.");
 
   });
 
 
 
-  window.editPbRecord = function(tcOrName) {
+  window.editPbRow = function(id) {
 
-    const pb = DB.Personel_Bilgileri.find(x => String(x.TC_Kimlik) === String(tcOrName) || normalizeTurkish(x.Ad_Soyad) === normalizeTurkish(tcOrName));
+    if (!isElevatedUser()) return;
 
-    if (!pb) return;
+    const p = DB.Personel_Bilgileri.find(x => x.ID === id);
 
-    if (!isElevatedUser() && String(pb.TC_Kimlik) !== String(currentUser.TC_Kimlik)) {
+    if (!p) return;
 
-      showToast("Sadece kendi özlük bilgilerinizi düzenleyebilirsiniz.", true);
+    editingPbOriginalId = p.ID;
 
-      return;
+    document.getElementById("pb-ad-soyad").value = p.Ad_Soyad || "";
 
-    }
+    document.getElementById("pb-tc").value = p.TC_Kimlik || "";
 
-    editingPbOriginalId = pb.ID;
+    document.getElementById("pb-telefon").value = p.Telefon || "";
 
-    document.getElementById("pb-ad-soyad").value = pb.Ad_Soyad || "";
+    document.getElementById("pb-kan").value = p.Kan_Grubu || "";
 
-    document.getElementById("pb-tc").value = pb.TC_Kimlik || "";
+    document.getElementById("pb-yakini-ad").value = p.Yakini_Ad || "";
 
-    document.getElementById("pb-telefon").value = pb.Telefon || "";
+    document.getElementById("pb-yakini-tel").value = p.Yakini_Tel || "";
 
-    document.getElementById("pb-kan").value = pb.Kan_Grubu || "";
+    document.getElementById("pb-nomex").value = p.Nomex_Beden || "";
 
-    document.getElementById("pb-yakini-ad").value = pb.Yakini_Ad || "";
+    document.getElementById("pb-ayakkabi").value = p.Ayakkabi_No || "";
 
-    document.getElementById("pb-yakini-tel").value = pb.Yakini_Tel || "";
+    document.getElementById("pb-pantolon").value = p.Pantolon_Beden || "";
 
-    document.getElementById("pb-nomex").value = pb.Nomex_Beden || "";
+    document.getElementById("pb-ceket").value = p.Ceket_Beden || "";
 
-    document.getElementById("pb-ayakkabi").value = pb.Ayakkabi_No || "";
+    document.getElementById("pb-tisort").value = p.Tisort_Beden || "";
 
-    document.getElementById("pb-pantolon").value = pb.Pantolon_Beden || "";
+    document.getElementById("pb-ehliyet").value = p.Ehliyet || "";
 
-    document.getElementById("pb-ceket").value = pb.Ceket_Beden || "";
+    document.getElementById("pb-ilkyardim-son").value = p.Ilkyardim_Son_Tarih || "";
 
-    document.getElementById("pb-tisort").value = pb.Tisort_Beden || "";
+    document.getElementById("pb-izin-hakki").value = p.Izin_Hakki ?? 20;
 
-    document.getElementById("pb-ehliyet").value = pb.Ehliyet || "";
+    document.getElementById("pb-izin-kullanilan").value = p.Izin_Kullanilan ?? 0;
 
-    document.getElementById("pb-ilkyardim-son").value = pb.Ilkyardim_Son_Tarih || "";
+    document.getElementById("pb-izin-cikis").value = p.Izin_Cikis || "";
 
-    document.getElementById("pb-izin-hakki").value = pb.Izin_Hakki ?? 20;
+    document.getElementById("pb-izin-donus").value = p.Izin_Donus || "";
 
-    document.getElementById("pb-izin-kullanilan").value = pb.Izin_Kullanilan ?? 0;
+    document.getElementById("pb-ek-bilgi").value = p.Ek_Bilgiler || "";
 
-    document.getElementById("pb-izin-cikis").value = pb.Izin_Cikis || "";
-
-    document.getElementById("pb-izin-donus").value = pb.Izin_Donus || "";
-
-    document.getElementById("pb-ek-bilgi").value = pb.Ek_Bilgiler || "";
-
-    document.getElementById("pb-oneri-aciklama").value = pb.Oneri_Paylasim || "";
+    document.getElementById("pb-oneri-aciklama").value = p.Oneri_Paylasim || "";
 
     calculateRemainingLeave();
 
-    document.getElementById("btn-save-pb").textContent = "Personel Bilgilerini Güncelle";
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById("btn-save-pb").textContent = "Özlük Bilgilerini Güncelle";
 
   };
 
 
 
-  window.deletePbRecord = async function(tcOrName) {
+  window.deletePbRow = async function(id) {
 
-    const pb = DB.Personel_Bilgileri.find(x => String(x.TC_Kimlik) === String(tcOrName) || normalizeTurkish(x.Ad_Soyad) === normalizeTurkish(tcOrName));
+    if (!isElevatedUser()) return;
 
-    if (!pb) return;
+    recordDeletedId("Personel_Bilgileri", id);
 
-    if (!isAdmin()) {
-
-      showToast("Özlük kartı silme yetkisi Admin'dedir.", true);
-
-      return;
-
-    }
-
-    DB.Personel_Bilgileri = DB.Personel_Bilgileri.filter(x => x.ID !== pb.ID);
+    DB.Personel_Bilgileri = DB.Personel_Bilgileri.filter(x => x.ID !== id);
 
     saveDB();
 
-    await pushRecordToGas("Personel_Bilgileri", "delete", { id: pb.ID });
+    await pushRecordToGas("Personel_Bilgileri", "delete", { id });
 
     renderPersonelBilgileriTable();
 
-    showToast("Personel özlük kaydı silindi.");
+    showToast("Özlük kaydı silindi.");
 
   };
 
@@ -10476,19 +10572,27 @@
 
 
 
-    const list = DB.Personel_Bilgileri.filter(p => {
+    const visibleList = DB.Personel_Bilgileri.filter(p => {
+
+      if (!isElevatedUser()) {
+
+        const isSelf = String(p.TC_Kimlik) === String(currentUser.TC_Kimlik) || normalizeTurkish(p.Ad_Soyad) === normalizeTurkish(currentUser.Ad_Soyad);
+
+        if (!isSelf) return false;
+
+      }
 
       if (!q) return true;
 
-      return normalizeTurkish(`${p.Ad_Soyad} ${p.TC_Kimlik} ${p.Telefon} ${p.Kan_Grubu} ${p.Ehliyet} ${p.Ek_Bilgiler} ${p.Oneri_Paylasim}`).includes(q);
+      return normalizeTurkish(`${p.Ad_Soyad} ${p.TC_Kimlik} ${p.Kan_Grubu} ${p.Ehliyet} ${p.Ek_Bilgiler} ${p.Oneri_Paylasim}`).includes(q);
 
     });
 
 
 
-    if (list.length === 0) {
+    if (visibleList.length === 0) {
 
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Kayıtlı özlük/izin bilgisi bulunamadı.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--muted);">Kayıt bulunamadı.</td></tr>`;
 
       return;
 
@@ -10496,51 +10600,63 @@
 
 
 
-    tbody.innerHTML = list.map(p => {
+    tbody.innerHTML = visibleList.map(p => {
 
-      const canEditThis = isElevatedUser() || (currentUser && String(p.TC_Kimlik) === String(currentUser.TC_Kimlik));
+      const kiyafet = [
+
+        p.Nomex_Beden ? `Nomex: ${p.Nomex_Beden}` : "",
+
+        p.Ceket_Beden ? `Ceket: ${p.Ceket_Beden}` : "",
+
+        p.Pantolon_Beden ? `Pant: ${p.Pantolon_Beden}` : "",
+
+        p.Tisort_Beden ? `Tişört: ${p.Tisort_Beden}` : "",
+
+        p.Ayakkabi_No ? `Ayakkabı: ${p.Ayakkabi_No}` : ""
+
+      ].filter(Boolean).join(" • ");
+
+
 
       return `
 
         <tr>
 
-          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong><br><span style="font-size:11px; color:var(--muted);">${escapeHtml(p.TC_Kimlik || "-")}</span></td>
+          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong><br><span style="font-size:11px; color:var(--muted);">${escapeHtml(p.TC_Kimlik)}</span></td>
 
-          <td>${escapeHtml(p.Telefon || "-")}<br><span class="badge badge-info">${escapeHtml(p.Kan_Grubu || "-")}</span></td>
+          <td>${escapeHtml(p.Telefon || "-")}<br><span class="badge badge-danger">${escapeHtml(p.Kan_Grubu || "-")}</span></td>
 
           <td>${escapeHtml(p.Yakini_Ad || "-")}<br><span style="font-size:11px; color:var(--muted);">${escapeHtml(p.Yakini_Tel || "")}</span></td>
 
-          <td>
+          <td style="font-size:11px;">${escapeHtml(kiyafet || "-")}</td>
 
-            <div>Nomex: <strong>${escapeHtml(p.Nomex_Beden || "-")}</strong> • Ayak: <strong>${escapeHtml(p.Ayakkabi_No || "-")}</strong></div>
+          <td>Ehliyet: <strong>${escapeHtml(p.Ehliyet || "-")}</strong><br><span style="font-size:11px; color:var(--muted);">İlk Yardım: ${escapeHtml(p.Ilkyardim_Son_Tarih || "-")}</span></td>
 
-            <div style="font-size:11px; color:var(--muted);">Pant: ${escapeHtml(p.Pantolon_Beden || "-")} • Ceket: ${escapeHtml(p.Ceket_Beden || "-")} • T-Shirt: ${escapeHtml(p.Tisort_Beden || "-")}</div>
+          <td style="font-size:11px;">Çıkış: ${escapeHtml(p.Izin_Cikis || "-")}<br>Dönüş: ${escapeHtml(p.Izin_Donus || "-")}</td>
 
-          </td>
+          <td><span class="badge badge-info">${escapeHtml(p.Kalan_Izin ?? (Number(p.Izin_Hakki || 20) - Number(p.Izin_Kullanilan || 0)))} Gün</span></td>
 
-          <td>${escapeHtml(p.Ehliyet || "-")}<br><span style="font-size:11px; color:var(--muted);">İlk Yardım: ${escapeHtml(p.Ilkyardim_Son_Tarih || "-")}</span></td>
-
-          <td>${escapeHtml(p.Izin_Cikis || "-")} → ${escapeHtml(p.Izin_Donus || "-")}</td>
-
-          <td><span class="badge badge-success">${escapeHtml(p.Kalan_Izin ?? 0)} Gün</span></td>
-
-          <td>
+          <td style="font-size:11px;">
 
             <div>${escapeHtml(p.Ek_Bilgiler || "-")}</div>
 
-            ${p.Oneri_Paylasim ? `<div style="font-size:11px; color:var(--info); margin-top:2px;">Öneri: ${escapeHtml(p.Oneri_Paylasim)}</div>` : ""}
+            ${p.Oneri_Paylasim ? `<div style="color:var(--info); margin-top:2px;">Öneri: ${escapeHtml(p.Oneri_Paylasim)}</div>` : ""}
 
           </td>
 
           <td>
 
-            <div class="action-btns">
+            ${isElevatedUser() ? `
 
-              ${canEditThis ? `<button type="button" class="btn btn-sm btn-warning" onclick="editPbRecord('${escapeHtml(p.TC_Kimlik || p.Ad_Soyad)}')">Düzenle</button>` : ""}
+              <div class="action-btns">
 
-              ${isAdmin() ? `<button type="button" class="btn btn-sm btn-danger" onclick="deletePbRecord('${escapeHtml(p.TC_Kimlik || p.Ad_Soyad)}')">Sil</button>` : ""}
+                <button type="button" class="btn btn-sm btn-warning" onclick="editPbRow('${escapeHtml(p.ID)}')">Düzenle</button>
 
-            </div>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deletePbRow('${escapeHtml(p.ID)}')">Sil</button>
+
+              </div>
+
+            ` : `<span class="badge badge-success">${escapeHtml(p.Onay_Durumu || "Kayıtlı")}</span>`}
 
           </td>
 
@@ -10554,835 +10670,9 @@
 
 
 
-  // ==================== MODÜL 11: ADMİN PANELİ ====================
-
-  function renderAdminPanel() {
-
-    if (!isAdmin()) return;
-
-
-
-    const orderListEl = document.getElementById("admin-tab-order-list");
-
-    const tabsForOrder = DB.TabConfig.filter(t => t.id !== "Personel_Bilgileri");
-
-    orderListEl.innerHTML = tabsForOrder.map((t, idx) => `
-
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; background:#fff; gap:6px; flex-wrap:wrap;">
-
-        <div>
-
-          <strong>${escapeHtml(t.label)}</strong> <span style="font-size:11px; color:var(--muted);">(${escapeHtml(t.id)})</span>
-
-          <span class="badge ${t.visible !== false ? "badge-success" : "badge-danger"}">${t.visible !== false ? "Aktif" : "Gizli"}</span>
-
-        </div>
-
-        <div class="action-btns">
-
-          <button type="button" class="btn btn-sm btn-outline" onclick="moveTabOrder('${escapeHtml(t.id)}', -1)" ${idx === 0 ? "disabled" : ""}>↑</button>
-
-          <button type="button" class="btn btn-sm btn-outline" onclick="moveTabOrder('${escapeHtml(t.id)}', 1)" ${idx === tabsForOrder.length - 1 ? "disabled" : ""}>↓</button>
-
-          <button type="button" class="btn btn-sm btn-warning" onclick="toggleTabVisibility('${escapeHtml(t.id)}')">${t.visible !== false ? "Gizle" : "Göster"}</button>
-
-          ${!BUILTIN_TAB_IDS.has(t.id) ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteCustomTab('${escapeHtml(t.id)}')">Sekmeyi Sil</button>` : ""}
-
-        </div>
-
-      </div>
-
-    `).join("");
-
-
-
-    const cfTabSel = document.getElementById("cf-tab");
-
-    cfTabSel.innerHTML = DB.TabConfig
-
-      .filter(t => t.id !== "Admin_Kontrol" && t.id !== "Personel_Bilgileri")
-
-      .map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join("");
-
-
-
-    renderCustomFieldManagerList();
-
-
-
-    const permUserSel = document.getElementById("perm-user-select");
-
-    const curPermTc = permUserSel.value || (DB.Personeller[0] ? DB.Personeller[0].TC_Kimlik : "");
-
-    permUserSel.innerHTML = DB.Personeller.map(p => `<option value="${escapeHtml(p.TC_Kimlik)}">${escapeHtml(p.Ad_Soyad)} (${escapeHtml(p.Rol)})</option>`).join("");
-
-    permUserSel.value = curPermTc;
-
-
-
-    const permTempSel = document.getElementById("perm-temp-tab");
-
-    permTempSel.innerHTML = `<option value="">Süreli Yetki Yok</option>` + DB.TabConfig
-
-      .filter(t => t.visible !== false && t.id !== "Personel_Bilgileri" && t.id !== "Admin_Kontrol")
-
-      .map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join("");
-
-
-
-    renderPermCheckboxesForSelectedUser();
-
-    renderPermSummaryTable();
-
-    populateAdminTanimControls();
-
-  }
-
-
-
-  function renderCustomFieldManagerList() {
-
-    const listEl = document.getElementById("custom-field-manager-list");
-
-    if (!listEl) return;
-
-    const allCf = [];
-
-    Object.keys(DB.CustomFields || {}).forEach(tabId => {
-
-      (DB.CustomFields[tabId] || []).forEach(f => {
-
-        allCf.push({ tabId, ...f });
-
-      });
-
-    });
-
-    if (allCf.length === 0) {
-
-      listEl.innerHTML = `<div style="font-size:12px; color:var(--muted);">Henüz özel alan eklenmemiş.</div>`;
-
-      return;
-
-    }
-
-    listEl.innerHTML = allCf.map(cf => `
-
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:5px; font-size:12px;">
-
-        <div><strong>${escapeHtml(getTabLabel(cf.tabId))}</strong>: ${escapeHtml(cf.label)} (${escapeHtml(cf.type)}) ${cf.required ? '<span class="badge badge-warning">Zorunlu</span>' : ""}</div>
-
-        <button type="button" class="btn btn-sm btn-danger" onclick="deleteCustomField('${escapeHtml(cf.tabId)}', '${escapeHtml(cf.key)}')">Sil</button>
-
-      </div>
-
-    `).join("");
-
-  }
-
-
-
-  window.deleteCustomField = function(tabId, key) {
-
-    if (!DB.CustomFields || !Array.isArray(DB.CustomFields[tabId])) return;
-
-    DB.CustomFields[tabId] = DB.CustomFields[tabId].filter(f => f.key !== key);
-
-    saveDB();
-
-    renderCustomFieldsForTab(tabId);
-
-    renderCustomFieldManagerList();
-
-    showToast("Özel alan silindi.");
-
-  };
-
-
-
-  document.getElementById("form-custom-field").addEventListener("submit", (e) => {
-
-    e.preventDefault();
-
-    const tabId = document.getElementById("cf-tab").value;
-
-    const type = document.getElementById("cf-type").value;
-
-    const label = document.getElementById("cf-label").value.trim();
-
-    const required = document.getElementById("cf-required").value === "1";
-
-    const key = "cf_" + label.toLocaleLowerCase("tr-TR").replace(/[^a-z0-9ğüşıöç]/gi, "_") + "_" + String(Date.now()).slice(-4);
-
-
-
-    if (!DB.CustomFields[tabId]) DB.CustomFields[tabId] = [];
-
-    DB.CustomFields[tabId].push({ key, label, type, required });
-
-    saveDB();
-
-    renderCustomFieldsForTab(tabId);
-
-    renderCustomFieldManagerList();
-
-    cancelAndClearForm("form-custom-field", null);
-
-    showToast("Özel alan sekkeye eklendi.");
-
-  });
-
-
-
-  window.moveTabOrder = function(tabId, delta) {
-
-    const idx = DB.TabConfig.findIndex(t => t.id === tabId);
-
-    if (idx === -1) return;
-
-    const targetIdx = idx + delta;
-
-    if (targetIdx < 0 || targetIdx >= DB.TabConfig.length) return;
-
-    const temp = DB.TabConfig[idx];
-
-    DB.TabConfig[idx] = DB.TabConfig[targetIdx];
-
-    DB.TabConfig[targetIdx] = temp;
-
-    saveDB();
-
-    renderTabs();
-
-    renderAdminPanel();
-
-    showToast("Sekme sırası güncellendi.");
-
-  };
-
-
-
-  window.toggleTabVisibility = function(tabId) {
-
-    const t = DB.TabConfig.find(x => x.id === tabId);
-
-    if (!t) return;
-
-    t.visible = t.visible === false ? true : false;
-
-    saveDB();
-
-    renderTabs();
-
-    renderAdminPanel();
-
-    showToast(`${t.label} sekmesi ${t.visible ? "aktif edildi" : "gizlendi"}.`);
-
-  };
-
-
-
-  window.deleteCustomTab = async function(tabId) {
-
-    if (BUILTIN_TAB_IDS.has(tabId)) return;
-
-    DB.TabConfig = DB.TabConfig.filter(t => t.id !== tabId);
-
-    saveDB();
-
-    const gasUrl = getGasUrl();
-
-    if (gasUrl) {
-
-      try {
-
-        await fetch(gasUrl, {
-
-          method: "POST",
-
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-          body: JSON.stringify({ action: "deleteSheet", sheet: tabId })
-
-        });
-
-      } catch (e) {}
-
-    }
-
-    renderTabs();
-
-    renderAdminPanel();
-
-    showToast("Özel sekme silindi.");
-
-  };
-
-
-
-  document.getElementById("form-new-tab").addEventListener("submit", async (e) => {
-
-    e.preventDefault();
-
-    const label = document.getElementById("new-tab-label").value.trim();
-
-    let rawId = document.getElementById("new-tab-id").value.trim();
-
-    if (!rawId) {
-
-      rawId = label
-
-        .replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s")
-
-        .replace(/ı/g, "i").replace(/ö/g, "o").replace(/ç/g, "c")
-
-        .replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ş/g, "S")
-
-        .replace(/İ/g, "I").replace(/Ö/g, "O").replace(/Ç/g, "C")
-
-        .replace(/[^a-zA-Z0-9]+/g, "_")
-
-        .replace(/^_+|_+$/g, "");
-
-    }
-
-    if (!rawId) rawId = "Sekme_" + String(Date.now()).slice(-4);
-
-    if (BUILTIN_TAB_IDS.has(rawId) || DB.TabConfig.some(t => t.id === rawId)) {
-
-      rawId = rawId + "_" + String(Date.now()).slice(-3);
-
-    }
-
-
-
-    DB.TabConfig.push({ id: rawId, label, visible: true });
-
-    if (!Array.isArray(DB[rawId])) DB[rawId] = [];
-
-    saveDB();
-
-
-
-    const gasUrl = getGasUrl();
-
-    if (gasUrl) {
-
-      try {
-
-        await fetch(gasUrl, {
-
-          method: "POST",
-
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-          body: JSON.stringify({
-
-            action: "createSheet",
-
-            sheet: rawId,
-
-            headers: ["ID", "Baslik", "Aciklama", "Kayit_Eden", "Tarih_Saat"]
-
-          })
-
-        });
-
-      } catch (err) {}
-
-    }
-
-
-
-    cancelAndClearForm("form-new-tab", null);
-
-    renderTabs();
-
-    renderAdminPanel();
-
-    showToast(`"${label}" sekmesi oluşturuldu ve Sheet'e kaydedildi.`);
-
-  });
-
-
-
-  function renderPermCheckboxesForSelectedUser() {
-
-    const tc = document.getElementById("perm-user-select").value;
-
-    const u = DB.Personeller.find(p => String(p.TC_Kimlik) === String(tc));
-
-    const box = document.getElementById("perm-tabs-checkboxes");
-
-    if (!u || !box) return;
-
-
-
-    const selectableTabs = DB.TabConfig.filter(t => t.id !== "Personel_Bilgileri" && t.id !== "Admin_Kontrol");
-
-    const allowed = getAllowedTabsForUser(u);
-
-
-
-    box.innerHTML = selectableTabs.map(t => `
-
-      <label class="p-check-item">
-
-        <input type="checkbox" class="perm-tab-cb" value="${escapeHtml(t.id)}" ${allowed.includes(t.id) ? "checked" : ""}>
-
-        <span>${escapeHtml(t.label)}</span>
-
-      </label>
-
-    `).join("");
-
-  }
-
-
-
-  document.getElementById("perm-user-select").addEventListener("change", renderPermCheckboxesForSelectedUser);
-
-
-
-  document.getElementById("form-user-perm").addEventListener("submit", async (e) => {
-
-    e.preventDefault();
-
-    const tc = document.getElementById("perm-user-select").value;
-
-    const u = DB.Personeller.find(p => String(p.TC_Kimlik) === String(tc));
-
-    if (!u) return;
-
-    const checkedTabs = Array.from(document.querySelectorAll(".perm-tab-cb:checked")).map(cb => cb.value);
-
-    u.Izinli_Sekmeler = checkedTabs.join(",");
-
-    saveDB();
-
-    await pushRecordToGas("Personeller", "upsert", u);
-
-    renderPermSummaryTable();
-
-    showToast(`${u.Ad_Soyad} sekme erişim izinleri kaydedildi.`);
-
-  });
-
-
-
-  document.getElementById("btn-grant-1h").addEventListener("click", async () => {
-
-    const tc = document.getElementById("perm-user-select").value;
-
-    const tabId = document.getElementById("perm-temp-tab").value;
-
-    const u = DB.Personeller.find(p => String(p.TC_Kimlik) === String(tc));
-
-    if (!u) return;
-
-    if (!tabId) {
-
-      u.Sureli_Yetki = null;
-
-      saveDB();
-
-      await pushRecordToGas("Personeller", "upsert", u);
-
-      renderPermSummaryTable();
-
-      showToast(`${u.Ad_Soyad} süreli yetkisi kaldırıldı.`);
-
-      return;
-
-    }
-
-    u.Sureli_Yetki = {
-
-      tabId: tabId,
-
-      expiresAt: Date.now() + 60 * 60 * 1000
-
-    };
-
-    saveDB();
-
-    await pushRecordToGas("Personeller", "upsert", u);
-
-    if (currentUser && String(currentUser.TC_Kimlik) === String(u.TC_Kimlik)) {
-
-      currentUser.Sureli_Yetki = u.Sureli_Yetki;
-
-      setupTempPermissionTimer();
-
-      renderTabs();
-
-      renderAll();
-
-    }
-
-    renderPermSummaryTable();
-
-    showToast(`${u.Ad_Soyad} için ${getTabLabel(tabId)} sekmesinde 1 saatlik Sil/Düzenle yetkisi tanımlandı.`);
-
-  });
-
-
-
-  function renderPermSummaryTable() {
-
-    const tbody = document.getElementById("tbody-perm-summary");
-
-    if (!tbody) return;
-
-    tbody.innerHTML = DB.Personeller.map(p => {
-
-      const allowed = getAllowedTabsForUser(p).map(getTabLabel).join(", ");
-
-      let tempText = "-";
-
-      if (p.Sureli_Yetki && Number(p.Sureli_Yetki.expiresAt || 0) > Date.now()) {
-
-        const remMin = Math.ceil((Number(p.Sureli_Yetki.expiresAt) - Date.now()) / 60000);
-
-        tempText = `${getTabLabel(p.Sureli_Yetki.tabId)} (${remMin} dk kaldı)`;
-
-      }
-
-      return `
-
-        <tr>
-
-          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong></td>
-
-          <td>${escapeHtml(p.Rol)}</td>
-
-          <td style="font-size:11px;">${escapeHtml(allowed || "-")}</td>
-
-          <td>${tempText !== "-" ? `<span class="badge badge-warning">${escapeHtml(tempText)}</span>` : "-"}</td>
-
-        </tr>
-
-      `;
-
-    }).join("");
-
-  }
-
-
-
-  function populateAdminTanimControls() {
-
-    const catSel = document.getElementById("admin-tanim-category-select");
-
-    const categories = Array.from(new Set(DB.Tanimlar.map(t => String(t.Kategori).trim()).filter(Boolean)));
-
-    const curCat = catSel.value || categories[0] || "Olay_Turu";
-
-    catSel.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-
-    catSel.value = curCat;
-
-    refreshAdminTanimDeleteList();
-
-  }
-
-
-
-  function refreshAdminTanimDeleteList() {
-
-    const cat = document.getElementById("admin-tanim-category-select").value;
-
-    const delSel = document.getElementById("admin-tanim-delete-select");
-
-    const vals = DB.Tanimlar.filter(t => String(t.Kategori).trim() === cat);
-
-    delSel.innerHTML = vals.length > 0
-
-      ? vals.map(v => `<option value="${escapeHtml(v.Deger)}">${escapeHtml(v.Deger)}</option>`).join("")
-
-      : `<option value="">Bu kategoride içerik yok</option>`;
-
-  }
-
-
-
-  document.getElementById("admin-tanim-category-select").addEventListener("change", refreshAdminTanimDeleteList);
-
-
-
-  document.getElementById("btn-admin-tanim-add").addEventListener("click", async () => {
-
-    const cat = document.getElementById("admin-tanim-category-select").value;
-
-    const val = document.getElementById("admin-tanim-add-input").value.trim();
-
-    if (!cat || !val) {
-
-      showToast("Lütfen eklenecek içeriği yazınız.", true);
-
-      return;
-
-    }
-
-    const exists = DB.Tanimlar.some(t => String(t.Kategori).toLowerCase() === cat.toLowerCase() && String(t.Deger).toLowerCase() === val.toLowerCase());
-
-    if (!exists) {
-
-      const item = { Kategori: cat, Deger: val };
-
-      DB.Tanimlar.push(item);
-
-      saveDB();
-
-      await pushRecordToGas("Tanimlar", "upsert", item);
-
-    }
-
-    document.getElementById("admin-tanim-add-input").value = "";
-
-    populateAllDropdowns();
-
-    refreshAdminTanimDeleteList();
-
-    showToast(`"${val}" içeriği ${cat} alanına eklendi.`);
-
-  });
-
-
-
-  document.getElementById("btn-admin-tanim-delete").addEventListener("click", async () => {
-
-    const cat = document.getElementById("admin-tanim-category-select").value;
-
-    const val = document.getElementById("admin-tanim-delete-select").value;
-
-    if (!cat || !val) return;
-
-    DB.Tanimlar = DB.Tanimlar.filter(t => !(String(t.Kategori).trim() === cat && String(t.Deger).trim() === val));
-
-    saveDB();
-
-    const gasUrl = getGasUrl();
-
-    if (gasUrl) {
-
-      try {
-
-        await fetch(gasUrl, {
-
-          method: "POST",
-
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-          body: JSON.stringify({ action: "deleteTanim", kategori: cat, deger: val })
-
-        });
-
-      } catch (e) {}
-
-    }
-
-    populateAllDropdowns();
-
-    refreshAdminTanimDeleteList();
-
-    showToast(`"${val}" içeriği silindi.`);
-
-  });
-
-
-
-  // ==================== YIL SONU / AYLIK ÖZET MODALI ====================
-
-  document.getElementById("btn-open-year-summary").addEventListener("click", () => {
-
-    const yearSel = document.getElementById("ys-year-select");
-
-    const years = new Set([String(new Date().getFullYear()), "2025", "2026"]);
-
-    DB.Gunluk_Log.forEach(l => {
-
-      const m = String(l.Tarih_Saat_Raw || l.Tarih_Saat || "").match(/(20\d{2})/);
-
-      if (m) years.add(m[1]);
-
-    });
-
-    const sortedYears = Array.from(years).sort().reverse();
-
-    yearSel.innerHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join("");
-
-    const nowMonth = String(new Date().getMonth() + 1).padStart(2, "0");
-
-    document.getElementById("ys-month-select").value = nowMonth;
-
-    renderYearSummaryModal();
-
-    document.getElementById("modal-year-summary").classList.add("open");
-
-  });
-
-
-
-  document.getElementById("btn-ys-refresh").addEventListener("click", renderYearSummaryModal);
-
-  document.getElementById("close-modal-year-summary").addEventListener("click", () => {
-
-    document.getElementById("modal-year-summary").classList.remove("open");
-
-  });
-
-
-
-  function renderYearSummaryModal() {
-
-    const mode = document.getElementById("ys-period-mode").value;
-
-    const year = document.getElementById("ys-year-select").value;
-
-    const month = document.getElementById("ys-month-select").value;
-
-    const eventTypes = getTanimValues("Olay_Turu");
-
-
-
-    const logsInPeriod = DB.Gunluk_Log.filter(l => {
-
-      const raw = String(l.Tarih_Saat_Raw || l.Tarih_Saat || "");
-
-      const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-      if (isoMatch) {
-
-        if (isoMatch[1] !== year) return false;
-
-        if (mode === "month" && isoMatch[2] !== month) return false;
-
-        return true;
-
-      }
-
-      const trMatch = raw.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-
-      if (trMatch) {
-
-        if (trMatch[3] !== year) return false;
-
-        if (mode === "month" && trMatch[2] !== month) return false;
-
-        return true;
-
-      }
-
-      return true;
-
-    });
-
-
-
-    const typeCounts = {};
-
-    eventTypes.forEach(t => { typeCounts[t] = 0; });
-
-    logsInPeriod.forEach(l => {
-
-      const t = l.Olay_Turu || "Diğer Müdahale";
-
-      typeCounts[t] = (typeCounts[t] || 0) + 1;
-
-    });
-
-
-
-    const maxCnt = Math.max(1, ...Object.values(typeCounts));
-
-    document.getElementById("ys-chart-area").innerHTML = `
-
-      <div style="font-weight:800; margin-bottom:8px;">Dönem Toplam Olay Sayısı: ${logsInPeriod.length} (${mode === "month" ? `${month}/${year}` : `${year} Yılı`})</div>
-
-      ${Object.entries(typeCounts).map(([t, c]) => {
-
-        const pct = Math.round((c / maxCnt) * 100);
-
-        return `
-
-          <div style="margin-bottom:6px;">
-
-            <div style="display:flex; justify-content:space-between; font-size:12px;"><span>${escapeHtml(t)}</span><strong>${c}</strong></div>
-
-            <div style="height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:2px;">
-
-              <div style="width:${pct}%; height:100%; background:var(--primary);"></div>
-
-            </div>
-
-          </div>
-
-        `;
-
-      }).join("")}
-
-    `;
-
-
-
-    document.getElementById("ys-table-head").innerHTML = `
-
-      <th>Personel</th>
-
-      ${eventTypes.map(t => `<th>${escapeHtml(t)}</th>`).join("")}
-
-      <th>Toplam</th>
-
-    `;
-
-
-
-    document.getElementById("ys-table-body").innerHTML = DB.Personeller.map(p => {
-
-      let rowTotal = 0;
-
-      const cells = eventTypes.map(t => {
-
-        const cnt = logsInPeriod.filter(l => String(l.Gorevli_Personeller || "").includes(p.Ad_Soyad) && l.Olay_Turu === t).length;
-
-        rowTotal += cnt;
-
-        return `<td>${cnt}</td>`;
-
-      }).join("");
-
-      return `
-
-        <tr>
-
-          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong></td>
-
-          ${cells}
-
-          <td><strong>${rowTotal}</strong></td>
-
-        </tr>
-
-      `;
-
-    }).join("");
-
-  }
-
-
-
-  // ==================== ŞİFRE HATIRLATMA / MAİL KAYDET ====================
+  // ==================== ŞİFREMİ UNUTTUM / MAİL KAYDET ====================
 
   document.getElementById("btn-open-forgot-pass").addEventListener("click", () => {
-
-    const tcVal = document.getElementById("login-tc").value.trim();
-
-    if (tcVal) document.getElementById("fp-tc").value = tcVal;
-
-    const found = DB.Personeller.find(p => String(p.TC_Kimlik) === tcVal);
-
-    if (found && found.Email) document.getElementById("fp-email").value = found.Email;
 
     document.getElementById("fp-result-box").style.display = "none";
 
@@ -11404,7 +10694,7 @@
 
     const tc = document.getElementById("fp-tc").value.trim();
 
-    const email = document.getElementById("fp-email").value.trim();
+    const mail = document.getElementById("fp-email").value.trim();
 
     const resBox = document.getElementById("fp-result-box");
 
@@ -11412,27 +10702,9 @@
 
 
 
-    if (!/^\d{11}$/.test(tc)) {
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik).trim() === tc);
 
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Lütfen 11 haneli TC Kimlik No giriniz.</span>`;
-
-      return;
-
-    }
-
-    if (!email || !email.includes("@")) {
-
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Lütfen geçerli bir mail adresi giriniz.</span>`;
-
-      return;
-
-    }
-
-
-
-    const idx = DB.Personeller.findIndex(p => String(p.TC_Kimlik).trim() === tc);
-
-    if (idx === -1) {
+    if (!p) {
 
       resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Bu TC Kimlik No ile kayıtlı personel bulunamadı.</span>`;
 
@@ -11440,15 +10712,21 @@
 
     }
 
+    if (!mail || !mail.includes("@")) {
 
+      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Lütfen geçerli bir mail adresi giriniz.</span>`;
 
-    DB.Personeller[idx].Email = email;
+      return;
+
+    }
+
+    p.Email = mail;
 
     saveDB();
 
-    await pushRecordToGas("Personeller", "upsert", DB.Personeller[idx]);
+    await pushRecordToGas("Personeller", "upsert", p);
 
-    resBox.innerHTML = `<span style="color:var(--success); font-weight:700;">Mail adresiniz (${escapeHtml(email)}) kaydedildi. Artık "Şifremi Mailime Gönder" butonunu kullanabilirsiniz.</span>`;
+    resBox.innerHTML = `<span style="color:var(--success); font-weight:700;">Mail adresiniz (${escapeHtml(mail)}) sistemde ve Google Sheet'te güncellendi.</span>`;
 
   });
 
@@ -11458,7 +10736,7 @@
 
     const tc = document.getElementById("fp-tc").value.trim();
 
-    const enteredEmail = document.getElementById("fp-email").value.trim().toLocaleLowerCase("tr-TR");
+    const mailInput = document.getElementById("fp-email").value.trim();
 
     const resBox = document.getElementById("fp-result-box");
 
@@ -11466,21 +10744,11 @@
 
 
 
-    if (!/^\d{11}$/.test(tc)) {
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik).trim() === tc);
 
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Lütfen 11 haneli TC Kimlik No giriniz.</span>`;
+    if (!p) {
 
-      return;
-
-    }
-
-
-
-    const user = DB.Personeller.find(p => String(p.TC_Kimlik).trim() === tc);
-
-    if (!user) {
-
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Bu TC Kimlik No ile kayıtlı personel bulunamadı.</span>`;
+      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">TC Kimlik No sistemde bulunamadı.</span>`;
 
       return;
 
@@ -11488,11 +10756,11 @@
 
 
 
-    const registeredEmail = String(user.Email || "").trim().toLocaleLowerCase("tr-TR");
+    const targetMail = (p.Email || mailInput || "").trim();
 
-    if (!registeredEmail) {
+    if (!targetMail || !targetMail.includes("@")) {
 
-      resBox.innerHTML = `<span style="color:var(--warning); font-weight:700;">Bu TC için kayıtlı mail adresi bulunamadı. Önce kendi mail adresinizi yazıp "Mail Adresimi Kaydet" butonuna basınız.</span>`;
+      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Kayıtlı mail adresiniz bulunmuyor. Lütfen önce mail adresinizi girip kaydedin.</span>`;
 
       return;
 
@@ -11500,11 +10768,23 @@
 
 
 
-    if (!enteredEmail || enteredEmail !== registeredEmail) {
+    if (mailInput && mailInput !== p.Email) {
 
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Girdiğiniz mail adresi, bu TC için kayıtlı mail adresiyle eşleşmiyor!</span>`;
+      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Girdiğiniz mail adresi, bu TC için kayıtlı mail adresi ile eşleşmiyor.</span>`;
 
       return;
+
+    }
+
+
+
+    if (!p.Email) {
+
+      p.Email = targetMail;
+
+      saveDB();
+
+      await pushRecordToGas("Personeller", "upsert", p);
 
     }
 
@@ -11512,53 +10792,73 @@
 
     const gasUrl = getGasUrl();
 
-    if (!gasUrl) {
+    let sentViaMail = false;
 
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Google Apps Script bağlantı adresi tanımlı değil.</span>`;
+    if (gasUrl) {
 
-      return;
+      try {
+
+        const resp = await fetch(gasUrl, {
+
+          method: "POST",
+
+          body: JSON.stringify({
+
+            action: "sendPasswordEmail",
+
+            tc: p.TC_Kimlik,
+
+            email: targetMail,
+
+            adSoyad: p.Ad_Soyad,
+
+            sifre: p.Sifre
+
+          })
+
+        });
+
+        const data = await resp.json().catch(() => ({}));
+
+        if (data && data.ok) sentViaMail = true;
+
+      } catch (e) {}
 
     }
 
 
 
-    try {
+    const waText = encodeURIComponent(`Merhaba Murat Amir, ben ${p.Ad_Soyad} (${p.TC_Kimlik}). Kayıtlı mail adresim (${targetMail}) üzerinden portal şifremi talep ediyorum.`);
 
-      const resp = await fetch(gasUrl, {
+    if (sentViaMail) {
 
-        method: "POST",
+      resBox.innerHTML = `
 
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        <div style="color:var(--success); font-weight:700;">Şifreniz kayıtlı mail adresinize (${escapeHtml(targetMail)}) gönderildi.</div>
 
-        body: JSON.stringify({
+        <div style="margin-top:8px;">
 
-          action: "sendPasswordMail",
+          <a href="https://wa.me/${ADMIN_WHATSAPP_PHONE}?text=${waText}" target="_blank" rel="noopener" class="btn btn-sm btn-success">WhatsApp Admin İle İletişime Geç</a>
 
-          to: user.Email,
+        </div>
 
-          adSoyad: user.Ad_Soyad,
+      `;
 
-          sifre: user.Sifre
+    } else {
 
-        })
+      resBox.innerHTML = `
 
-      });
+        <div><strong>Doğrulanmış Mail:</strong> ${escapeHtml(targetMail)}</div>
 
-      const data = await resp.json();
+        <div style="margin-top:4px;"><strong>Şifreniz:</strong> <span class="badge badge-success">${escapeHtml(p.Sifre)}</span></div>
 
-      if (data && data.ok) {
+        <div style="margin-top:8px;">
 
-        resBox.innerHTML = `<span style="color:var(--success); font-weight:700;">Şifreniz kayıtlı mail adresinize (${escapeHtml(user.Email)}) gönderildi.</span>`;
+          <a href="https://wa.me/${ADMIN_WHATSAPP_PHONE}?text=${waText}" target="_blank" rel="noopener" class="btn btn-sm btn-success">WhatsApp Admin İle İletişime Geç</a>
 
-      } else {
+        </div>
 
-        resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Mail gönderilemedi: ${escapeHtml((data && data.message) || "Bilinmeyen hata")}</span>`;
-
-      }
-
-    } catch (err) {
-
-      resBox.innerHTML = `<span style="color:var(--danger); font-weight:700;">Bağlantı hatası oluştu.</span>`;
+      `;
 
     }
 
@@ -11566,7 +10866,1039 @@
 
 
 
-  // ==================== EXCEL ÇIKTISI VE SADECE LİSTE YAZDIRMA ====================
+  // ==================== MODÜL 11: ADMİN KONTROL PANELİ ====================
+
+  function renderAdminPanel() {
+
+    if (!isAdmin()) return;
+
+
+
+    const orderBox = document.getElementById("admin-tab-order-list");
+
+    const movableTabs = DB.TabConfig.filter(t => t.id !== "Personel_Bilgileri");
+
+    orderBox.innerHTML = movableTabs.map((t, idx) => `
+
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:5px; background:#fff; gap:8px;">
+
+        <div>
+
+          <strong>${idx + 1}. ${escapeHtml(t.label)}</strong> <span style="font-size:11px; color:var(--muted);">(${escapeHtml(t.id)})</span>
+
+        </div>
+
+        <div class="action-btns">
+
+          <button type="button" class="btn btn-sm btn-outline" onclick="moveAdminTab('${escapeHtml(t.id)}', -1)">↑</button>
+
+          <button type="button" class="btn btn-sm btn-outline" onclick="moveAdminTab('${escapeHtml(t.id)}', 1)">↓</button>
+
+          <button type="button" class="btn btn-sm ${t.visible !== false ? "btn-success" : "btn-outline"}" onclick="toggleAdminTabVisible('${escapeHtml(t.id)}')">
+
+            ${t.visible !== false ? "Görünür" : "Gizli"}
+
+          </button>
+
+        </div>
+
+      </div>
+
+    `).join("");
+
+
+
+    const cfTabSel = document.getElementById("cf-tab");
+
+    const targetTabs = movableTabs.filter(t => t.id !== "Admin_Kontrol" && t.id !== "Silme_Talepleri" && t.id !== "Personeller");
+
+    cfTabSel.innerHTML = targetTabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join("");
+
+
+
+    const cfMgr = document.getElementById("custom-field-manager-list");
+
+    const allCf = [];
+
+    Object.entries(DB.CustomFields || {}).forEach(([tabId, arr]) => {
+
+      (arr || []).forEach(f => allCf.push({ ...f, tabId }));
+
+    });
+
+    cfMgr.innerHTML = allCf.length === 0
+
+      ? `<div style="font-size:12px; color:var(--muted);">Henüz özel alan eklenmemiş.</div>`
+
+      : allCf.map(f => `
+
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:4px; font-size:12px;">
+
+          <span><strong>${escapeHtml(getTabLabel(f.tabId))}</strong>: ${escapeHtml(f.label)} (${escapeHtml(f.type)})</span>
+
+          <button type="button" class="btn btn-sm btn-danger" onclick="deleteCustomField('${escapeHtml(f.tabId)}', '${escapeHtml(f.key)}')">Sil</button>
+
+        </div>
+
+      `).join("");
+
+
+
+    const permUserSel = document.getElementById("perm-user-select");
+
+    permUserSel.innerHTML = DB.Personeller.map(p => `<option value="${escapeHtml(p.TC_Kimlik)}">${escapeHtml(p.Ad_Soyad)} (${escapeHtml(p.Rol)})</option>`).join("");
+
+
+
+    const permTempSel = document.getElementById("perm-temp-tab");
+
+    permTempSel.innerHTML = `<option value="">Süreli Yetki Yok</option>` + movableTabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join("");
+
+
+
+    renderPermCheckboxesForSelectedUser();
+
+
+
+    const categories = Array.from(new Set(DB.Tanimlar.map(t => t.Kategori)));
+
+    const catSel = document.getElementById("admin-tanim-category-select");
+
+    const curCat = catSel.value || categories[0] || "Olay_Turu";
+
+    catSel.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+
+    refreshAdminTanimDeleteList();
+
+
+
+    document.getElementById("tbody-perm-summary").innerHTML = DB.Personeller.map(p => {
+
+      const tabsStr = p.Rol === "Admin" ? "Tüm Sekmeler" : String(p.Izinli_Sekmeler || "").split(",").filter(Boolean).map(getTabLabel).join(", ");
+
+      const hasTemp = p.Sureli_Yetki && Date.now() < Number(p.Sureli_Yetki.expiresAt || 0);
+
+      const remMin = hasTemp ? Math.max(1, Math.ceil((Number(p.Sureli_Yetki.expiresAt) - Date.now()) / 60000)) : 0;
+
+      return `
+
+        <tr>
+
+          <td><strong>${escapeHtml(p.Ad_Soyad)}</strong></td>
+
+          <td><span class="badge badge-info">${escapeHtml(p.Rol)}</span></td>
+
+          <td style="font-size:11px;">${escapeHtml(tabsStr)}</td>
+
+          <td>${hasTemp ? `<span class="badge badge-warning">${escapeHtml(getTabLabel(p.Sureli_Yetki.tabId))} (${remMin} dk kaldı)</span>` : `<span style="font-size:11px; color:var(--muted);">Yok</span>`}</td>
+
+        </tr>
+
+      `;
+
+    }).join("");
+
+  }
+
+
+
+  window.moveAdminTab = function(tabId, delta) {
+
+    const idx = DB.TabConfig.findIndex(t => t.id === tabId);
+
+    if (idx === -1) return;
+
+    const targetIdx = idx + delta;
+
+    if (targetIdx < 0 || targetIdx >= DB.TabConfig.length) return;
+
+    const temp = DB.TabConfig[idx];
+
+    DB.TabConfig[idx] = DB.TabConfig[targetIdx];
+
+    DB.TabConfig[targetIdx] = temp;
+
+    saveDB();
+
+    renderTabs();
+
+    renderAdminPanel();
+
+  };
+
+
+
+  window.toggleAdminTabVisible = function(tabId) {
+
+    const t = DB.TabConfig.find(x => x.id === tabId);
+
+    if (!t) return;
+
+    t.visible = (t.visible === false) ? true : false;
+
+    saveDB();
+
+    renderTabs();
+
+    renderAdminPanel();
+
+  };
+
+
+
+  document.getElementById("form-new-tab").addEventListener("submit", async (e) => {
+
+    e.preventDefault();
+
+    const label = document.getElementById("new-tab-label").value.trim();
+
+    let rawId = document.getElementById("new-tab-id").value.trim();
+
+    if (!rawId) {
+
+      rawId = label
+
+        .replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ç/g, "c")
+
+        .replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ş/g, "S").replace(/İ/g, "I").replace(/Ö/g, "O").replace(/Ç/g, "C")
+
+        .replace(/[^a-zA-Z0-9]+/g, "_")
+
+        .replace(/^_+|_+$/g, "");
+
+    }
+
+    if (!rawId) rawId = "Yeni_Sekme_" + Date.now();
+
+    if (!DB.TabConfig.some(t => t.id === rawId)) {
+
+      DB.TabConfig.push({ id: rawId, label, visible: true });
+
+    }
+
+    if (!Array.isArray(DB[rawId])) DB[rawId] = [];
+
+    saveDB();
+
+    await pushRecordToGas(rawId, "upsert", {
+
+      ID: "META-" + rawId,
+
+      Baslik: label,
+
+      Aciklama: "Sekme şeması oluşturuldu",
+
+      Kayit_Eden: currentUser.Ad_Soyad,
+
+      Tarih_Saat: new Date().toLocaleString("tr-TR")
+
+    });
+
+    cancelAndClearForm("form-new-tab", null);
+
+    renderTabs();
+
+    renderAdminPanel();
+
+    showToast(`"${label}" sekmesi oluşturuldu ve Google Sheet'e kaydedildi.`);
+
+  });
+
+
+
+  document.getElementById("form-custom-field").addEventListener("submit", (e) => {
+
+    e.preventDefault();
+
+    const tabId = document.getElementById("cf-tab").value;
+
+    const type = document.getElementById("cf-type").value;
+
+    const label = document.getElementById("cf-label").value.trim();
+
+    const required = document.getElementById("cf-required").value === "1";
+
+    const key = "cf_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + String(Date.now()).slice(-4);
+
+
+
+    if (!DB.CustomFields[tabId]) DB.CustomFields[tabId] = [];
+
+    DB.CustomFields[tabId].push({ key, label, type, required });
+
+    saveDB();
+
+    renderCustomFieldsForTab(tabId);
+
+    renderAdminPanel();
+
+    cancelAndClearForm("form-custom-field", null);
+
+    showToast("Özel alan sekmesine eklendi.");
+
+  });
+
+
+
+  window.deleteCustomField = function(tabId, key) {
+
+    if (!DB.CustomFields[tabId]) return;
+
+    DB.CustomFields[tabId] = DB.CustomFields[tabId].filter(f => f.key !== key);
+
+    saveDB();
+
+    renderCustomFieldsForTab(tabId);
+
+    renderAdminPanel();
+
+  };
+
+
+
+  function renderPermCheckboxesForSelectedUser() {
+
+    const tc = document.getElementById("perm-user-select").value;
+
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
+
+    const wrap = document.getElementById("perm-tabs-checkboxes");
+
+    const movable = DB.TabConfig.filter(t => t.id !== "Personel_Bilgileri" && t.id !== "Admin_Kontrol");
+
+
+
+    let allowedArr = [];
+
+    if (p) {
+
+      if (p.Izinli_Sekmeler === "TUMU" || p.Rol === "Admin") {
+
+        allowedArr = movable.map(t => t.id);
+
+      } else {
+
+        allowedArr = String(p.Izinli_Sekmeler || "").split(",").map(s => s.trim()).filter(Boolean);
+
+      }
+
+    }
+
+
+
+    wrap.innerHTML = movable.map(t => `
+
+      <label class="p-check-item">
+
+        <input type="checkbox" class="perm-tab-cb" value="${escapeHtml(t.id)}" ${allowedArr.includes(t.id) ? "checked" : ""}>
+
+        <span>${escapeHtml(t.label)}</span>
+
+      </label>
+
+    `).join("");
+
+  }
+
+
+
+  document.getElementById("perm-user-select").addEventListener("change", renderPermCheckboxesForSelectedUser);
+
+
+
+  document.getElementById("form-user-perm").addEventListener("submit", async (e) => {
+
+    e.preventDefault();
+
+    if (!isAdmin()) return;
+
+    const tc = document.getElementById("perm-user-select").value;
+
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
+
+    if (!p) return;
+
+    const checkedTabs = Array.from(document.querySelectorAll(".perm-tab-cb:checked")).map(cb => cb.value);
+
+    p.Izinli_Sekmeler = checkedTabs.join(",");
+
+    saveDB();
+
+    await pushRecordToGas("Personeller", "upsert", p);
+
+    if (currentUser && currentUser.TC_Kimlik === p.TC_Kimlik) {
+
+      currentUser.Izinli_Sekmeler = p.Izinli_Sekmeler;
+
+      renderTabs();
+
+    }
+
+    renderAdminPanel();
+
+    showToast(`${p.Ad_Soyad} sekme izinleri güncellendi.`);
+
+  });
+
+
+
+  document.getElementById("btn-grant-1h").addEventListener("click", async () => {
+
+    if (!isAdmin()) return;
+
+    const tc = document.getElementById("perm-user-select").value;
+
+    const tabId = document.getElementById("perm-temp-tab").value;
+
+    const p = DB.Personeller.find(x => String(x.TC_Kimlik) === String(tc));
+
+    if (!p) return;
+
+    if (!tabId) {
+
+      p.Sureli_Yetki = null;
+
+    } else {
+
+      p.Sureli_Yetki = {
+
+        tabId,
+
+        expiresAt: Date.now() + 60 * 60 * 1000
+
+      };
+
+    }
+
+    saveDB();
+
+    await pushRecordToGas("Personeller", "upsert", p);
+
+    if (currentUser && currentUser.TC_Kimlik === p.TC_Kimlik) {
+
+      currentUser.Sureli_Yetki = p.Sureli_Yetki;
+
+      setupTempPermissionTimer();
+
+      renderTabs();
+
+    }
+
+    renderAdminPanel();
+
+    showToast(tabId ? `${p.Ad_Soyad} için ${getTabLabel(tabId)} sekmesinde 1 saatlik (Sil/Düzenle) yetkisi tanımlandı.` : `${p.Ad_Soyad} süreli yetkisi kaldırıldı.`);
+
+  });
+
+
+
+  function refreshAdminTanimDeleteList() {
+
+    const cat = document.getElementById("admin-tanim-category-select").value;
+
+    const delSel = document.getElementById("admin-tanim-delete-select");
+
+    const vals = DB.Tanimlar.filter(t => t.Kategori === cat).map(t => t.Deger);
+
+    delSel.innerHTML = vals.length === 0
+
+      ? `<option value="">Bu kategoride değer yok</option>`
+
+      : vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+
+  }
+
+
+
+  document.getElementById("admin-tanim-category-select").addEventListener("change", refreshAdminTanimDeleteList);
+
+
+
+  document.getElementById("btn-admin-tanim-add").addEventListener("click", async () => {
+
+    if (!isAdmin()) return;
+
+    const cat = document.getElementById("admin-tanim-category-select").value;
+
+    const val = document.getElementById("admin-tanim-add-input").value.trim();
+
+    if (!cat || !val) return;
+
+    const exists = DB.Tanimlar.some(t => t.Kategori === cat && normalizeTurkish(t.Deger) === normalizeTurkish(val));
+
+    if (!exists) {
+
+      DB.Tanimlar.push({ Kategori: cat, Deger: val });
+
+      saveDB();
+
+      await pushRecordToGas("Tanimlar", "upsert", { Kategori: cat, Deger: val });
+
+      document.getElementById("admin-tanim-add-input").value = "";
+
+      populateAllDropdowns();
+
+      refreshAdminTanimDeleteList();
+
+      showToast(`"${val}" (${cat}) tanımı eklendi.`);
+
+    }
+
+  });
+
+
+
+  document.getElementById("btn-admin-tanim-delete").addEventListener("click", async () => {
+
+    if (!isAdmin()) return;
+
+    const cat = document.getElementById("admin-tanim-category-select").value;
+
+    const val = document.getElementById("admin-tanim-delete-select").value;
+
+    if (!cat || !val) return;
+
+    DB.Tanimlar = DB.Tanimlar.filter(t => !(t.Kategori === cat && t.Deger === val));
+
+    saveDB();
+
+    await pushRecordToGas("Tanimlar", "delete", { kategori: cat, deger: val });
+
+    populateAllDropdowns();
+
+    refreshAdminTanimDeleteList();
+
+    showToast(`"${val}" tanımı silindi.`);
+
+  });
+
+
+
+  // ==================== YIL SONU & AYLIK ÖZET MODALI ====================
+
+  document.getElementById("btn-open-year-summary").addEventListener("click", () => {
+
+    const yearSel = document.getElementById("ys-year-select");
+
+    const years = new Set([new Date().getFullYear()]);
+
+    DB.Gunluk_Log.forEach(l => {
+
+      const ts = parseAnyDateTimestamp(l.Tarih_Saat_Raw || l.Tarih_Saat);
+
+      if (ts) years.add(new Date(ts).getFullYear());
+
+    });
+
+    yearSel.innerHTML = Array.from(years).sort((a, b) => b - a).map(y => `<option value="${y}">${y}</option>`).join("");
+
+    renderYearOrMonthSummary();
+
+    document.getElementById("modal-year-summary").classList.add("open");
+
+  });
+
+
+
+  document.getElementById("close-modal-year-summary").addEventListener("click", () => {
+
+    document.getElementById("modal-year-summary").classList.remove("open");
+
+  });
+
+
+
+  document.getElementById("btn-ys-refresh").addEventListener("click", renderYearOrMonthSummary);
+
+
+
+  function renderYearOrMonthSummary() {
+
+    const mode = document.getElementById("ys-period-mode").value;
+
+    const year = document.getElementById("ys-year-select").value;
+
+    const month = document.getElementById("ys-month-select").value;
+
+
+
+    const types = Array.from(new Set([
+
+      ...getTanimValues("Olay_Turu"),
+
+      ...DB.Gunluk_Log.map(l => l.Olay_Turu).filter(Boolean)
+
+    ]));
+
+
+
+    const filteredLogs = DB.Gunluk_Log.filter(l => {
+
+      const ts = parseAnyDateTimestamp(l.Tarih_Saat_Raw || l.Tarih_Saat);
+
+      if (!ts) return false;
+
+      const d = new Date(ts);
+
+      const yStr = String(d.getFullYear());
+
+      const mStr = String(d.getMonth() + 1).padStart(2, "0");
+
+      if (mode === "month") return yStr === year && mStr === month;
+
+      return yStr === year;
+
+    });
+
+
+
+    const staffNames = DB.Personeller.map(p => p.Ad_Soyad);
+
+    const matrix = {};
+
+    staffNames.forEach(s => {
+
+      matrix[s] = { total: 0, byType: {} };
+
+      types.forEach(t => matrix[s].byType[t] = 0);
+
+    });
+
+
+
+    filteredLogs.forEach(l => {
+
+      const t = l.Olay_Turu || "Diğer Müdahale";
+
+      const gList = String(l.Gorevli_Personeller || "").split(",").map(x => x.trim()).filter(Boolean);
+
+      gList.forEach(name => {
+
+        if (!matrix[name]) {
+
+          matrix[name] = { total: 0, byType: {} };
+
+          types.forEach(tp => matrix[name].byType[tp] = 0);
+
+        }
+
+        matrix[name].byType[t] = (matrix[name].byType[t] || 0) + 1;
+
+        matrix[name].total += 1;
+
+      });
+
+    });
+
+
+
+    const maxTot = Math.max(1, ...Object.values(matrix).map(m => m.total));
+
+    document.getElementById("ys-chart-area").innerHTML = `
+
+      <div style="font-weight:800; font-size:13px; margin-bottom:8px;">
+
+        ${mode === "month" ? `${year}/${month} Ayı` : `${year} Yılı`} Personel Müdahale Grafiği (Toplam ${filteredLogs.length} Olay)
+
+      </div>
+
+      ${Object.entries(matrix).sort((a, b) => b[1].total - a[1].total).map(([name, info]) => {
+
+        const pct = Math.round((info.total / maxTot) * 100);
+
+        return `
+
+          <div style="margin-bottom:6px; font-size:12px;">
+
+            <div style="display:flex; justify-content:space-between;"><span>${escapeHtml(name)}</span><strong>${info.total} olay</strong></div>
+
+            <div style="height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:2px;">
+
+              <div style="width:${pct}%; height:100%; background:var(--primary);"></div>
+
+            </div>
+
+          </div>
+
+        `;
+
+      }).join("")}
+
+    `;
+
+
+
+    document.getElementById("ys-table-head").innerHTML = `
+
+      <th>Personel</th>
+
+      ${types.map(t => `<th>${escapeHtml(t)}</th>`).join("")}
+
+      <th>Toplam</th>
+
+    `;
+
+
+
+    document.getElementById("ys-table-body").innerHTML = Object.entries(matrix).map(([name, info]) => `
+
+      <tr>
+
+        <td><strong>${escapeHtml(name)}</strong></td>
+
+        ${types.map(t => `<td>${info.byType[t] || 0}</td>`).join("")}
+
+        <td><strong>${info.total}</strong></td>
+
+      </tr>
+
+    `).join("");
+
+  }
+
+
+
+  // ==================== GOOGLE APPS SCRIPT SENKRONİZASYON ====================
+
+  async function pullFromGas(silent) {
+
+    const gasUrl = getGasUrl();
+
+    if (!gasUrl) return;
+
+    try {
+
+      const sep = gasUrl.includes("?") ? "&" : "?";
+
+      const resp = await fetch(`${gasUrl}${sep}action=readAll&_t=${Date.now()}`);
+
+      if (!resp.ok) throw new Error("Ağ hatası");
+
+      const data = await resp.json();
+
+      if (!data || !data.ok) return;
+
+
+
+      const sheets = data.sheets || {};
+
+      const sheetNames = ["Gunluk_Log", "Firmalar", "Hidrantlar", "YSC_Cihazlari", "Arac_Arizalari", "Ekipmanlar", "Duyurular", "Egitim", "Sunumlar", "Silme_Talepleri", "Personel_Bilgileri", "Personeller"];
+
+
+
+      sheetNames.forEach(sName => {
+
+        if (Array.isArray(sheets[sName])) {
+
+          const remoteRows = sheets[sName].filter(r => {
+
+            if (!r) return false;
+
+            const rid = String(r.ID || r.id || "").trim();
+
+            const rtc = String(r.TC_Kimlik || r.tc || "").trim();
+
+            if (rid && isDeletedId(sName, rid)) return false;
+
+            if (rtc && isDeletedId(sName, rtc)) return false;
+
+            return true;
+
+          });
+
+
+
+          if (sName === "Personeller") {
+
+            const byTc = new Map();
+
+            DB.Personeller.forEach(p => {
+
+              if (!isDeletedId("Personeller", p.TC_Kimlik)) byTc.set(String(p.TC_Kimlik), { ...p });
+
+            });
+
+            remoteRows.forEach(r => {
+
+              if (r && r.TC_Kimlik) {
+
+                if (isDeletedId("Personeller", r.TC_Kimlik) || isDeletedId("Personeller", r.ID)) return;
+
+                const prev = byTc.get(String(r.TC_Kimlik)) || {};
+
+                byTc.set(String(r.TC_Kimlik), { ...prev, ...r });
+
+              }
+
+            });
+
+            DB.Personeller = Array.from(byTc.values());
+
+          } else if (remoteRows.length > 0 || sName === "Silme_Talepleri") {
+
+            DB[sName] = remoteRows;
+
+          }
+
+        }
+
+      });
+
+
+
+      if (Array.isArray(sheets.Tanimlar) && sheets.Tanimlar.length > 0) {
+
+        const mergedTanim = [...DB.Tanimlar];
+
+        const seen = new Set(mergedTanim.map(t => `${normalizeTurkish(t.Kategori)}::${normalizeTurkish(t.Deger)}`));
+
+        sheets.Tanimlar.forEach(t => {
+
+          if (t && t.Kategori && t.Deger) {
+
+            const k = `${normalizeTurkish(t.Kategori)}::${normalizeTurkish(t.Deger)}`;
+
+            if (!seen.has(k)) {
+
+              seen.add(k);
+
+              mergedTanim.push({ Kategori: String(t.Kategori).trim(), Deger: String(t.Deger).trim() });
+
+            }
+
+          }
+
+        });
+
+        DB.Tanimlar = mergedTanim;
+
+      }
+
+
+
+      if (sheets.Ayarlar && Array.isArray(sheets.Ayarlar)) {
+
+        const tabRow = sheets.Ayarlar.find(x => x.Anahtar === "TabConfig");
+
+        if (tabRow && tabRow.Deger) {
+
+          try {
+
+            const parsedTabs = JSON.parse(tabRow.Deger);
+
+            if (Array.isArray(parsedTabs) && parsedTabs.length > 0) {
+
+              DB.TabConfig = mergeWithDefaultDB({ TabConfig: parsedTabs }).TabConfig;
+
+            }
+
+          } catch (e) {}
+
+        }
+
+      }
+
+
+
+      if (currentUser) {
+
+        const refreshedUser = DB.Personeller.find(p => String(p.TC_Kimlik) === String(currentUser.TC_Kimlik));
+
+        if (refreshedUser) currentUser = refreshedUser;
+
+      }
+
+
+
+      saveDB(true);
+
+      if (currentUser) {
+
+        renderTabs();
+
+        populateAllDropdowns();
+
+        renderAll();
+
+      }
+
+      if (!silent) showToast("Google Sheet verileri senkronize edildi.");
+
+    } catch (e) {
+
+      if (!silent) showToast("Google Sheet senkronizasyonu sırasında bağlantı hatası oluştu.", true);
+
+    }
+
+  }
+
+
+
+  async function pushRecordToGas(sheet, mode, record) {
+
+    const gasUrl = getGasUrl();
+
+    if (!gasUrl) return;
+
+    try {
+
+      const resp = await fetch(gasUrl, {
+
+        method: "POST",
+
+        body: JSON.stringify({
+
+          action: mode === "delete" ? "delete" : "upsert",
+
+          sheet,
+
+          record
+
+        })
+
+      });
+
+      await resp.json().catch(() => ({}));
+
+    } catch (e) {}
+
+  }
+
+
+
+  async function syncTabConfigToGas() {
+
+    const gasUrl = getGasUrl();
+
+    if (!gasUrl) return;
+
+    try {
+
+      await fetch(gasUrl, {
+
+        method: "POST",
+
+        body: JSON.stringify({
+
+          action: "upsert",
+
+          sheet: "Ayarlar",
+
+          record: {
+
+            Anahtar: "TabConfig",
+
+            Deger: JSON.stringify(DB.TabConfig),
+
+            Guncelleme: new Date().toISOString()
+
+          }
+
+        })
+
+      });
+
+    } catch (e) {}
+
+  }
+
+
+
+  async function uploadFileToGasDrive(fileName, mimeType, base64, folderName) {
+
+    const gasUrl = getGasUrl();
+
+    if (!gasUrl) return null;
+
+    try {
+
+      const resp = await fetch(gasUrl, {
+
+        method: "POST",
+
+        body: JSON.stringify({
+
+          action: "uploadFile",
+
+          fileName,
+
+          mimeType,
+
+          base64,
+
+          folderName
+
+        })
+
+      });
+
+      const data = await resp.json();
+
+      if (data && data.ok && data.url) {
+
+        return { fileId: data.fileId || "", url: data.url };
+
+      }
+
+      return null;
+
+    } catch (e) {
+
+      return null;
+
+    }
+
+  }
+
+
+
+  async function deleteDriveFileFromGas(fileId) {
+
+    const gasUrl = getGasUrl();
+
+    if (!gasUrl || !fileId) return;
+
+    try {
+
+      await fetch(gasUrl, {
+
+        method: "POST",
+
+        body: JSON.stringify({
+
+          action: "deleteDriveFile",
+
+          fileId
+
+        })
+
+      });
+
+    } catch (e) {}
+
+  }
+
+
+
+  function readFileAsBase64(file) {
+
+    return new Promise((resolve, reject) => {
+
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+
+      reader.onerror = reject;
+
+      reader.readAsDataURL(file);
+
+    });
+
+  }
+
+
+
+  // ==================== YAZDIRMA & EXCEL AKTARIM ====================
 
   window.printListOnly = function() {
 
@@ -11594,31 +11926,21 @@
 
     }
 
-    const rows = Array.isArray(DB[sheetKey]) ? DB[sheetKey] : [];
+    const dataArr = Array.isArray(DB[sheetKey]) ? DB[sheetKey] : [];
 
-    if (rows.length === 0) {
+    const flatRows = dataArr.map(item => {
 
-      showToast("Dışa aktarılacak kayıt bulunmuyor.", true);
+      const flat = {};
 
-      return;
+      Object.entries(item).forEach(([k, v]) => {
 
-    }
+        if (typeof v === "object" && v !== null) flat[k] = JSON.stringify(v);
 
-    const flatRows = rows.map(r => {
-
-      const copy = {};
-
-      Object.keys(r).forEach(k => {
-
-        if (k === "Fotograflar" || k === "Drive_Files") return;
-
-        const val = r[k];
-
-        copy[k] = typeof val === "object" && val !== null ? JSON.stringify(val) : val;
+        else flat[k] = v;
 
       });
 
-      return copy;
+      return flat;
 
     });
 
@@ -11636,381 +11958,15 @@
 
 
 
-  // ==================== GOOGLE SHEETS & DRIVE SENKRONİZASYONU ====================
+  // ==================== GENEL OLAY DİNLEYİCİLER ====================
 
-  function readFileAsBase64(file) {
+  document.getElementById("btn-sync-now").addEventListener("click", () => {
 
-    return new Promise((resolve, reject) => {
+    pullFromGas(false);
 
-      const reader = new FileReader();
+    autoDetectLocationAndMeteoUyari();
 
-      reader.onload = () => resolve(reader.result);
-
-      reader.onerror = reject;
-
-      reader.readAsDataURL(file);
-
-    });
-
-  }
-
-
-
-  async function uploadFileToGasDrive(fileName, mimeType, base64, folderName) {
-
-    const gasUrl = getGasUrl();
-
-    if (!gasUrl || !base64) return null;
-
-    try {
-
-      const resp = await fetch(gasUrl, {
-
-        method: "POST",
-
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-        body: JSON.stringify({
-
-          action: "uploadDrive",
-
-          fileName,
-
-          mimeType,
-
-          base64,
-
-          folderName: folderName || "AOSB_Itfaiye_Drive"
-
-        })
-
-      });
-
-      return await resp.json();
-
-    } catch (e) {
-
-      return null;
-
-    }
-
-  }
-
-
-
-  async function deleteDriveFileFromGas(fileId) {
-
-    const gasUrl = getGasUrl();
-
-    if (!gasUrl || !fileId) return;
-
-    try {
-
-      await fetch(gasUrl, {
-
-        method: "POST",
-
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-        body: JSON.stringify({ action: "deleteDriveFile", fileId })
-
-      });
-
-    } catch (e) {}
-
-  }
-
-
-
-  function serializeRecordForGas(sheetName, rec) {
-
-    if (!rec || typeof rec !== "object") return rec;
-
-    const out = { ...rec };
-
-    if (sheetName === "Gunluk_Log") {
-
-      out.Fotograflar = Array.isArray(rec.Fotograflar) ? JSON.stringify(rec.Fotograflar) : (rec.Fotograflar || "[]");
-
-    }
-
-    if (sheetName === "Egitim") {
-
-      out.Katilimci_Personeller = Array.isArray(rec.Katilimci_Personeller) ? rec.Katilimci_Personeller.join(", ") : (rec.Katilimci_Personeller || "");
-
-      out.Izinli_Personeller = Array.isArray(rec.Izinli_Personeller) ? rec.Izinli_Personeller.join(", ") : (rec.Izinli_Personeller || "");
-
-    }
-
-    if (sheetName === "Personeller" && rec.Sureli_Yetki && typeof rec.Sureli_Yetki === "object") {
-
-      out.Sureli_Yetki = JSON.stringify(rec.Sureli_Yetki);
-
-    }
-
-    return out;
-
-  }
-
-
-
-  async function pushRecordToGas(sheetName, action, rowObj) {
-
-    const gasUrl = getGasUrl();
-
-    if (!gasUrl) return;
-
-    try {
-
-      const bodyPayload = {
-
-        action: action || "upsert",
-
-        sheet: sheetName,
-
-        row: action === "delete" ? undefined : serializeRecordForGas(sheetName, rowObj),
-
-        id: action === "delete" ? (rowObj && rowObj.id ? rowObj.id : "") : undefined
-
-      };
-
-      await fetch(gasUrl, {
-
-        method: "POST",
-
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-        body: JSON.stringify(bodyPayload)
-
-      });
-
-    } catch (e) {}
-
-  }
-
-
-
-  async function syncTabConfigToGas() {
-
-    const gasUrl = getGasUrl();
-
-    if (!gasUrl) return;
-
-    try {
-
-      await fetch(gasUrl, {
-
-        method: "POST",
-
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-
-        body: JSON.stringify({
-
-          action: "upsert",
-
-          sheet: "Portal_Ayarlar",
-
-          row: {
-
-            Anahtar: "TabConfig_v1",
-
-            Deger: JSON.stringify(DB.TabConfig),
-
-            Guncelleme_Zamani: new Date().toLocaleString("tr-TR")
-
-          }
-
-        })
-
-      });
-
-    } catch (e) {}
-
-  }
-
-
-
-  async function pullFromGas(silent) {
-
-    const gasUrl = getGasUrl();
-
-    if (!gasUrl) {
-
-      if (!silent) showToast("Google Apps Script bağlantı adresi tanımlı değil.", true);
-
-      return;
-
-    }
-
-    try {
-
-      const sep = gasUrl.includes("?") ? "&" : "?";
-
-      const resp = await fetch(`${gasUrl}${sep}action=getAll&_t=${Date.now()}`);
-
-      const res = await resp.json();
-
-      if (!res || !res.ok || !res.data) {
-
-        if (!silent) showToast("Sheet verisi alınamadı.", true);
-
-        return;
-
-      }
-
-
-
-      const d = res.data;
-
-
-
-      if (Array.isArray(d.Portal_Ayarlar)) {
-
-        const tabRow = d.Portal_Ayarlar.find(r => r.Anahtar === "TabConfig_v1");
-
-        if (tabRow && tabRow.Deger) {
-
-          try {
-
-            const parsedTabs = JSON.parse(tabRow.Deger);
-
-            if (Array.isArray(parsedTabs) && parsedTabs.length > 0) {
-
-              DB.TabConfig = mergeWithDefaultDB({ TabConfig: parsedTabs }).TabConfig;
-
-            }
-
-          } catch (e) {}
-
-        }
-
-      }
-
-
-
-      if (Array.isArray(d.Personeller) && d.Personeller.length > 0) {
-
-        const mergedStaff = d.Personeller.map(sp => {
-
-          let sy = null;
-
-          if (sp.Sureli_Yetki) {
-
-            try { sy = typeof sp.Sureli_Yetki === "string" ? JSON.parse(sp.Sureli_Yetki) : sp.Sureli_Yetki; } catch (e) {}
-
-          }
-
-          const localMatch = DB.Personeller.find(lp => String(lp.TC_Kimlik) === String(sp.TC_Kimlik));
-
-          return {
-
-            ...(localMatch || {}),
-
-            ...sp,
-
-            Sureli_Yetki: sy
-
-          };
-
-        });
-
-        DB.Personeller = mergedStaff;
-
-        if (currentUser) {
-
-          const refreshedSelf = DB.Personeller.find(p => String(p.TC_Kimlik) === String(currentUser.TC_Kimlik));
-
-          if (refreshedSelf) currentUser = refreshedSelf;
-
-        }
-
-      }
-
-
-
-      if (Array.isArray(d.Firmalar) && d.Firmalar.length > 0) {
-
-        DB.Firmalar = d.Firmalar;
-
-      }
-
-
-
-      if (Array.isArray(d.Gunluk_Log) && d.Gunluk_Log.length > 0) {
-
-        DB.Gunluk_Log = d.Gunluk_Log.map(l => {
-
-          let photos = [];
-
-          if (Array.isArray(l.Fotograflar)) photos = l.Fotograflar;
-
-          else if (typeof l.Fotograflar === "string" && l.Fotograflar.trim()) {
-
-            try { photos = JSON.parse(l.Fotograflar); } catch (e) { photos = l.Fotograflar.split(",").map(s => s.trim()).filter(Boolean); }
-
-          }
-
-          return { ...l, Fotograflar: photos };
-
-        });
-
-      }
-
-
-
-      if (Array.isArray(d.Hidrantlar) && d.Hidrantlar.length > 0) DB.Hidrantlar = d.Hidrantlar;
-
-      if (Array.isArray(d.YSC_Cihazlari) && d.YSC_Cihazlari.length > 0) DB.YSC_Cihazlari = d.YSC_Cihazlari;
-
-      if (Array.isArray(d.Arac_Arizalari) && d.Arac_Arizalari.length > 0) DB.Arac_Arizalari = d.Arac_Arizalari;
-
-      if (Array.isArray(d.Ekipmanlar) && d.Ekipmanlar.length > 0) DB.Ekipmanlar = d.Ekipmanlar;
-
-      if (Array.isArray(d.Duyurular) && d.Duyurular.length > 0) DB.Duyurular = d.Duyurular;
-
-      if (Array.isArray(d.Egitim) && d.Egitim.length > 0) DB.Egitim = d.Egitim;
-
-      if (Array.isArray(d.Sunumlar) && d.Sunumlar.length > 0) DB.Sunumlar = d.Sunumlar;
-
-      if (Array.isArray(d.Silme_Talepleri)) DB.Silme_Talepleri = d.Silme_Talepleri;
-
-      if (Array.isArray(d.Personel_Bilgileri) && d.Personel_Bilgileri.length > 0) DB.Personel_Bilgileri = d.Personel_Bilgileri;
-
-
-
-      if (Array.isArray(d.Tanimlar) && d.Tanimlar.length > 0) {
-
-        DB.Tanimlar = d.Tanimlar.filter(t => t && t.Kategori && t.Deger);
-
-      }
-
-
-
-      saveDB(true);
-
-      if (currentUser) {
-
-        renderTabs();
-
-        populateAllDropdowns();
-
-        renderAll();
-
-      }
-
-      if (!silent) showToast("Google Sheet ile tam senkronizasyon sağlandı.");
-
-    } catch (err) {
-
-      if (!silent) showToast("Senkronizasyon sırasında ağ hatası oluştu.", true);
-
-    }
-
-  }
-
-
-
-  document.getElementById("btn-sync-now").addEventListener("click", () => pullFromGas(false));
+  });
 
 
 
@@ -12044,9 +12000,21 @@
 
   ["search-log", "filter-log-type"].forEach(id => {
 
-    document.getElementById(id).addEventListener("input", () => { currentPageMap.log = 1; renderLogs(); });
+    document.getElementById(id).addEventListener("input", () => {
 
-    document.getElementById(id).addEventListener("change", () => { currentPageMap.log = 1; renderLogs(); });
+      currentPageMap.log = 1;
+
+      renderLogs();
+
+    });
+
+    document.getElementById(id).addEventListener("change", () => {
+
+      currentPageMap.log = 1;
+
+      renderLogs();
+
+    });
 
   });
 
@@ -12054,9 +12022,21 @@
 
   ["search-firm", "filter-firm-approval"].forEach(id => {
 
-    document.getElementById(id).addEventListener("input", () => { currentPageMap.firm = 1; renderFirms(); });
+    document.getElementById(id).addEventListener("input", () => {
 
-    document.getElementById(id).addEventListener("change", () => { currentPageMap.firm = 1; renderFirms(); });
+      currentPageMap.firm = 1;
+
+      renderFirms();
+
+    });
+
+    document.getElementById(id).addEventListener("change", () => {
+
+      currentPageMap.firm = 1;
+
+      renderFirms();
+
+    });
 
   });
 
@@ -12064,9 +12044,21 @@
 
   ["search-hyd", "filter-hyd-status"].forEach(id => {
 
-    document.getElementById(id).addEventListener("input", () => { currentPageMap.hyd = 1; renderHydrants(); });
+    document.getElementById(id).addEventListener("input", () => {
 
-    document.getElementById(id).addEventListener("change", () => { currentPageMap.hyd = 1; renderHydrants(); });
+      currentPageMap.hyd = 1;
+
+      renderHydrants();
+
+    });
+
+    document.getElementById(id).addEventListener("change", () => {
+
+      currentPageMap.hyd = 1;
+
+      renderHydrants();
+
+    });
 
   });
 
@@ -12074,11 +12066,9 @@
 
   document.getElementById("search-ysc").addEventListener("input", renderYSC);
 
-  ["filter-equip-plate", "filter-equip-loc"].forEach(id => {
+  document.getElementById("filter-equip-plate").addEventListener("change", renderEquipment);
 
-    document.getElementById(id).addEventListener("change", renderEquipment);
-
-  });
+  document.getElementById("filter-equip-loc").addEventListener("change", renderEquipment);
 
   document.getElementById("search-equip-summary").addEventListener("input", renderEquipTotalsSummary);
 
@@ -12091,6 +12081,8 @@
     renderKPIs();
 
     renderUserIncidentSummary();
+
+    updateLogStaffStats();
 
     renderLogs();
 
@@ -12114,7 +12106,11 @@
 
     renderNotifications();
 
-    if (isAdmin()) renderAdminPanel();
+    if (activeTab === "Admin_Kontrol" && isAdmin()) {
+
+      renderAdminPanel();
+
+    }
 
   }
 
